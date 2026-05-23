@@ -1,3 +1,4 @@
+
 # -*- coding: utf-8 -*-
 import os
 import io
@@ -460,50 +461,77 @@ def generate_qr_bytes(data: dict) -> bytes:
 
 
 def create_barcode_img(fan: str) -> Image.Image:
+    # Canvas: number row (44 px) + barcode row (70 px) = 114 px total
+    NUM_H  = 44
+    BAR_H  = 70
+    WIDTH  = 380
+
     code128   = barcode.get("code128", fan, writer=ImageWriter())
     raw_bytes = io.BytesIO()
     code128.write(
         raw_bytes,
-        options={"module_width": 0.3, "module_height": 25,
-                 "quiet_zone": 2, "write_text": False}
+        options={"module_width": 0.35, "module_height": 28,
+                 "quiet_zone": 1, "write_text": False}
     )
     raw_bytes.seek(0)
-    raw = Image.open(raw_bytes).convert("RGBA").resize((350, 58), Image.LANCZOS)
+    raw = Image.open(raw_bytes).convert("RGBA").resize((WIDTH, BAR_H), Image.LANCZOS)
 
-    final = Image.new("RGBA", (350, 98), (255, 255, 255, 0))
+    final = Image.new("RGBA", (WIDTH, NUM_H + BAR_H), (255, 255, 255, 255))
     draw  = ImageDraw.Draw(final)
-    draw.rectangle([(0, 0), (350, 40)], fill="white")
+
+    # FAN number — large, bold, centred above barcode (matches aaaa reference)
     try:
-        font = ImageFont.truetype("arial.ttf", 34)
+        font_num = ImageFont.truetype("arialbd.ttf", 36)
     except Exception:
-        font = ImageFont.load_default()
-    bbox = draw.textbbox((0, 0), fan, font=font)
-    w    = bbox[2] - bbox[0]
-    h    = bbox[3] - bbox[1]
-    draw.text(((350 - w) / 2, (40 - h) / 2), fan, fill="black", font=font)
-    final.paste(raw, (0, 40), raw)
+        try:
+            font_num = ImageFont.truetype("arial.ttf", 36)
+        except Exception:
+            font_num = ImageFont.load_default()
+
+    bbox = draw.textbbox((0, 0), fan, font=font_num)
+    tw   = bbox[2] - bbox[0]
+    th   = bbox[3] - bbox[1]
+    draw.text(((WIDTH - tw) // 2, (NUM_H - th) // 2), fan,
+              fill="black", font=font_num)
+
+    final.paste(raw, (0, NUM_H), raw)
     return final
 
 
 def create_fin_img(fin_digits: str) -> Image.Image:
+    # Group digits as 4-4-4  e.g. "9361 9631 5294"
     fin_formatted = " ".join(
         [fin_digits[i:i+4] for i in range(0, min(12, len(fin_digits)), 4)]
     )
-    img  = Image.new("RGBA", (372, 57), (255, 255, 255, 255))
+    # Taller canvas so labels + value both fit comfortably (matches aaaa)
+    W, H = 440, 70
+    img  = Image.new("RGBA", (W, H), (255, 255, 255, 255))
     draw = ImageDraw.Draw(img)
+
     try:
-        font_label = ImageFont.truetype("NotoSansEthiopic-Regular.ttf", 24)
-        font_value = ImageFont.truetype("arial.ttf", 28)
+        font_label = ImageFont.truetype("NotoSansEthiopic-Regular.ttf", 26)
     except Exception:
-        font_label = font_value = ImageFont.load_default()
-    draw.text((5,  2), "ፋይዳ",     fill=BLACK, font=font_label)
-    draw.text((5, 25), "ልዩ ቁጥር", fill=BLACK, font=font_label)
-    draw.line([(100, 2), (100, 48)], fill=BLACK, width=5)
+        font_label = ImageFont.load_default()
+    try:
+        font_value = ImageFont.truetype("arial.ttf", 32)
+    except Exception:
+        font_value = ImageFont.load_default()
+
+    # Left column: Ethiopic labels stacked
+    LABEL_X  = 4
+    draw.text((LABEL_X,  2), "ፋይዳ",     fill=BLACK, font=font_label)
+    draw.text((LABEL_X, 36), "ልዩ ቁጥር", fill=BLACK, font=font_label)
+
+    # Vertical divider
+    DIV_X = 112
+    draw.line([(DIV_X, 2), (DIV_X, H - 4)], fill=BLACK, width=4)
+
+    # Right column: FIN value, vertically centred
     fin_str = f"FIN {fin_formatted}"
     bbox    = draw.textbbox((0, 0), fin_str, font=font_value)
-    fw = bbox[2] - bbox[0]
-    fh = bbox[3] - bbox[1]
-    draw.text((110, (57 - fh) // 2), fin_str, fill=BLACK, font=font_value)
+    fh      = bbox[3] - bbox[1]
+    draw.text((DIV_X + 10, (H - fh) // 2), fin_str, fill=BLACK, font=font_value)
+
     return img
 
 
@@ -585,7 +613,7 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
     font_value        = _font("NotoSansEthiopic-Regular.ttf", 32)
     font_value_yellow = _font("NotoSansEthiopic-Regular.ttf", 24)
     font_date         = _font("arial.ttf", 24)
-    font_sn           = _font("arial.ttf", 18)
+    font_sn           = _font("arial.ttf", 26)
 
     x, y = 417, 112
     draw.text((x, y), "ሙሉ ስም | Full Name", fill=ORANGE_RED, font=font_value_yellow)
@@ -679,7 +707,7 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
     template.paste(qr_img, QR_BACK_POS, qr_img)
 
     sn = fan[-12:] if len(fan) >= 12 else fan
-    draw.text(SN_POS, sn, fill=BLACK, font=font_sn)
+    draw.text(SN_POS, f"SN : {sn}", fill=BLACK, font=font_sn)
 
     out = io.BytesIO()
     template.save(out, format="PNG", dpi=(DPI, DPI))
@@ -832,3 +860,6 @@ def route_download_photo():
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
+
+
+
