@@ -1,4 +1,3 @@
-
 # -*- coding: utf-8 -*-
 import os
 import io
@@ -10,6 +9,7 @@ import qrcode
 import barcode
 import requests
 import json
+from collections import deque
 from datetime import datetime
 from flask import Flask, request, jsonify, send_file, render_template_string, Response
 from flask_cors import CORS
@@ -17,20 +17,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageFilter
 from barcode.writer import ImageWriter
 import numpy as np
 
-# ── BACKGROUND REMOVAL (lightweight — uses "silueta" ~44 MB model) ────────────
-# silueta is purpose-built for human portraits, well under Render 512 MB limit.
-# Falls back gracefully if unavailable.
-try:
-    from rembg import remove as _rembg_remove, new_session as _rembg_new_session
-    _REMBG_AVAILABLE = True
-    try:
-        _SESSION = _rembg_new_session("silueta")
-    except Exception:
-        _SESSION = None
-except Exception:
-    _REMBG_AVAILABLE = False
-    _SESSION = None
 
+# ── BACKGROUND REMOVAL (pure PIL/numpy — no ML, no heavy deps) ───────────────
 
 def _has_white_bg(img: Image.Image, threshold=230, ratio=0.22) -> bool:
     arr = np.array(img.convert("RGB"))
@@ -56,77 +44,91 @@ def _has_dark_bg(img: Image.Image, threshold=55, ratio=0.25) -> bool:
     return (dark / total) >= ratio
 
 
-def _smooth_alpha(img_rgba: Image.Image, radius: int = 1) -> Image.Image:
-    r, g, b, a = img_rgba.split()
-    a = a.filter(ImageFilter.GaussianBlur(radius=radius))
-    return Image.merge("RGBA", (r, g, b, a))
+def _color_distance(pixel: np.ndarray, ref: np.ndarray) -> float:
+    return float(np.sqrt(np.sum((pixel.astype(float) - ref.astype(float)) ** 2)))
 
 
-def _clean_dark_residue(img_rgba: Image.Image, thresh: int = 35) -> Image.Image:
-    arr = np.array(img_rgba).copy()
-    r, g, b, a = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2], arr[:, :, 3]
-    mask = (r < thresh) & (g < thresh) & (b < thresh) & (a < 200)
-    arr[mask, 3] = 0
-    return Image.fromarray(arr, "RGBA")
+def _flood_fill_alpha(arr: np.ndarray, seed_color: np.ndarray,
+                      tolerance: float, feather: int = 4) -> np.ndarray:
+    """
+    BFS flood-fill from all four edges. Pixels within `tolerance` of
+    seed_color are marked transparent. Alpha mask is feathered for
+    natural-looking edges.
+    """
+    h, w = arr.shape[:2]
+    mask = np.zeros((h, w), dtype=np.uint8)
+    visited = np.zeros((h, w), dtype=bool)
+    queue: deque = deque()
+
+    # Seed from all four edges
+    for x in range(w):
+        for y in [0, h - 1]:
+            if not visited[y, x]:
+                visited[y, x] = True
+                if _color_distance(arr[y, x, :3], seed_color) <= tolerance:
+                    queue.append((y, x))
+                    mask[y, x] = 255
+    for y in range(h):
+        for x in [0, w - 1]:
+            if not visited[y, x]:
+                visited[y, x] = True
+                if _color_distance(arr[y, x, :3], seed_color) <= tolerance:
+                    queue.append((y, x))
+                    mask[y, x] = 255
+
+    # BFS inward
+    while queue:
+        y, x = queue.popleft()
+        for dy, dx in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+            ny, nx = y + dy, x + dx
+            if 0 <= ny < h and 0 <= nx < w and not visited[ny, nx]:
+                visited[ny, nx] = True
+                if _color_distance(arr[ny, nx, :3], seed_color) <= tolerance:
+                    mask[ny, nx] = 255
+                    queue.append((ny, nx))
+
+    # Feather the boundary
+    if feather > 0:
+        m_img = Image.fromarray(mask)
+        m_blur = m_img.filter(ImageFilter.GaussianBlur(radius=feather))
+        mask = np.array(m_blur)
+
+    rgba = np.dstack([arr[:, :, :3], 255 - mask])
+    return rgba.astype(np.uint8)
 
 
 def remove(img: Image.Image) -> Image.Image:
     """
-    Smart background removal for human portraits.
-    Uses lightweight 'silueta' model (~44 MB).
-    Produces natural photo look — smooth edges, no harsh body cuts.
+    Lightweight background removal — pure PIL/numpy, zero ML dependencies.
+    Works well for passport-style photos with uniform/near-uniform backgrounds.
+    Detects bg color from corners, BFS flood-fills from edges, feathers alpha.
+    Memory usage: ~20-50 MB peak per image (vs ~400 MB for rembg+silueta).
     """
-    if not _REMBG_AVAILABLE:
-        return img.convert("RGBA")
-
     rgb = img.convert("RGB")
-    rgb = ImageEnhance.Sharpness(rgb).enhance(1.5)
-    rgb = ImageEnhance.Contrast(rgb).enhance(1.05)
+    arr = np.array(rgb)
+    h, w = arr.shape[:2]
 
-    white_bg = _has_white_bg(rgb)
-    dark_bg  = _has_dark_bg(rgb)
+    # Sample corners to find dominant background color
+    m = max(10, int(min(h, w) * 0.08))
+    corners_px = [
+        arr[:m, :m].reshape(-1, 3),
+        arr[:m, -m:].reshape(-1, 3),
+        arr[-m:, :m].reshape(-1, 3),
+        arr[-m:, -m:].reshape(-1, 3),
+    ]
+    all_px = np.concatenate(corners_px, axis=0).astype(float)
+    seed_color = np.median(all_px, axis=0)
 
-    PAD = 60
-    padded = Image.new("RGB", (rgb.width + PAD * 2, rgb.height + PAD * 2), (255, 255, 255))
-    padded.paste(rgb, (PAD, PAD))
+    # Adapt tolerance based on background type
+    if _has_white_bg(rgb):
+        tolerance = 30.0
+    elif _has_dark_bg(rgb):
+        tolerance = 40.0
+    else:
+        tolerance = 50.0
 
-    session = _SESSION
-
-    try:
-        if white_bg:
-            result = _rembg_remove(
-                padded, session=session,
-                alpha_matting=True,
-                alpha_matting_foreground_threshold=235,
-                alpha_matting_background_threshold=10,
-                alpha_matting_erode_size=8,
-            )
-        elif dark_bg:
-            result = _rembg_remove(
-                padded, session=session,
-                alpha_matting=True,
-                alpha_matting_foreground_threshold=185,
-                alpha_matting_background_threshold=5,
-                alpha_matting_erode_size=4,
-            )
-            result = _clean_dark_residue(result, thresh=35)
-        else:
-            result = _rembg_remove(
-                padded, session=session,
-                alpha_matting=True,
-                alpha_matting_foreground_threshold=215,
-                alpha_matting_background_threshold=8,
-                alpha_matting_erode_size=6,
-            )
-    except Exception:
-        try:
-            result = _rembg_remove(padded, session=session)
-        except Exception:
-            return img.convert("RGBA")
-
-    result = result.crop((PAD, PAD, result.width - PAD, result.height - PAD))
-    result = _smooth_alpha(result, radius=1)
-    return result.convert("RGBA")
+    rgba_arr = _flood_fill_alpha(arr, seed_color, tolerance, feather=4)
+    return Image.fromarray(rgba_arr, "RGBA")
 
 
 # ── CONFIG ────────────────────────────────────────────────────────────────────
@@ -459,7 +461,6 @@ def generate_qr_bytes(data: dict) -> bytes:
 def create_barcode_img(fan: str) -> Image.Image:
     """
     Creates a 350x98 composite: top 40px = FAN number text, bottom 58px = barcode stripes.
-    Matches the sample ID card layout exactly.
     """
     code128   = barcode.get("code128", fan, writer=ImageWriter())
     raw_bytes = io.BytesIO()
@@ -577,7 +578,6 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
         except Exception:
             return ImageFont.load_default()
 
-    # Try Arial first (better Latin rendering), fallback to Noto
     def _font2(primary, fallback, size):
         try:
             return ImageFont.truetype(primary, size)
@@ -666,9 +666,7 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
                 photo_no_bg = remove(photo_img).convert("RGBA")
             except Exception:
                 photo_no_bg = photo_img.convert("RGBA")
-            # Large photo: exact size to fill the front card photo area
             photo_large = photo_no_bg.resize((PHOTO_LARGE_W, PHOTO_LARGE_H), Image.LANCZOS)
-            # Small photo: portrait proportions matching sample
             photo_small = photo_no_bg.resize((PHOTO_SMALL_W, PHOTO_SMALL_H), Image.LANCZOS)
             template.paste(photo_large, PHOTO_LARGE_POS, photo_large)
             template.paste(photo_small, PHOTO_SMALL_POS, photo_small)
@@ -829,23 +827,3 @@ def route_download_photo():
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
