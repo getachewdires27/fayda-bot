@@ -1,4 +1,3 @@
-
 # -*- coding: utf-8 -*-
 import os
 import io
@@ -13,122 +12,134 @@ import json
 from datetime import datetime
 from flask import Flask, request, jsonify, send_file, render_template_string, Response
 from flask_cors import CORS
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageFilter
 from barcode.writer import ImageWriter
-# rembg is optional — if not installed or missing onnxruntime, the bot still works fine
+import numpy as np
+
+# ── BACKGROUND REMOVAL (lightweight — uses "silueta" ~44 MB model) ────────────
+# silueta is purpose-built for human portraits and is well under the 512 MB
+# Render free-tier memory limit.  Falls back gracefully if unavailable.
 try:
     from rembg import remove as _rembg_remove, new_session as _rembg_new_session
     _REMBG_AVAILABLE = True
-    # Pre-load the human segmentation model (best for portrait photos)
+    # "silueta" = ~44 MB — lightweight human-segmentation model, great for portraits
     try:
-        _SESSION_HUMAN = _rembg_new_session("u2net_human_seg")
+        _SESSION = _rembg_new_session("silueta")
     except Exception:
-        _SESSION_HUMAN = None
-    try:
-        _SESSION_U2NET = _rembg_new_session("u2net")
-    except Exception:
-        _SESSION_U2NET = None
+        # ultimate fallback: let rembg pick its default (still works)
+        _SESSION = None
 except Exception:
     _REMBG_AVAILABLE = False
-    _SESSION_HUMAN = None
-    _SESSION_U2NET = None
+    _SESSION = None
 
-from PIL import ImageEnhance, ImageFilter
-import numpy as np
+
+# ── BACKGROUND-DETECTION HELPERS ─────────────────────────────────────────────
 
 def _has_white_bg(img: Image.Image, threshold=230, ratio=0.22) -> bool:
     arr = np.array(img.convert("RGB"))
     h, w = arr.shape[:2]
     m = max(15, int(min(h, w) * 0.10))
-    corners = [arr[:m,:m], arr[:m,-m:], arr[-m:,:m], arr[-m:,-m:]]
+    corners = [arr[:m, :m], arr[:m, -m:], arr[-m:, :m], arr[-m:, -m:]]
     light = total = 0
     for c in corners:
         light += int(np.sum(np.all(c > threshold, axis=2)))
         total += c.shape[0] * c.shape[1]
     return (light / total) >= ratio
 
+
 def _has_dark_bg(img: Image.Image, threshold=55, ratio=0.25) -> bool:
     arr = np.array(img.convert("RGB"))
     h, w = arr.shape[:2]
     m = max(15, int(min(h, w) * 0.10))
-    corners = [arr[:m,:m], arr[:m,-m:], arr[-m:,:m], arr[-m:,-m:]]
+    corners = [arr[:m, :m], arr[:m, -m:], arr[-m:, :m], arr[-m:, -m:]]
     dark = total = 0
     for c in corners:
         dark  += int(np.sum(np.all(c < threshold, axis=2)))
         total += c.shape[0] * c.shape[1]
     return (dark / total) >= ratio
 
+
 def _smooth_alpha(img_rgba: Image.Image, radius: int = 1) -> Image.Image:
     r, g, b, a = img_rgba.split()
     a = a.filter(ImageFilter.GaussianBlur(radius=radius))
     return Image.merge("RGBA", (r, g, b, a))
 
+
 def _clean_dark_residue(img_rgba: Image.Image, thresh: int = 35) -> Image.Image:
     arr = np.array(img_rgba).copy()
-    r, g, b, a = arr[:,:,0], arr[:,:,1], arr[:,:,2], arr[:,:,3]
+    r, g, b, a = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2], arr[:, :, 3]
     mask = (r < thresh) & (g < thresh) & (b < thresh) & (a < 200)
     arr[mask, 3] = 0
     return Image.fromarray(arr, "RGBA")
 
+
 def remove(img: Image.Image) -> Image.Image:
     """
-    Smart background removal with human-segmentation model.
+    Smart background removal for human portraits.
+    Uses the lightweight 'silueta' model (~44 MB) — safe for Render free tier.
+    Produces natural-looking results: no harsh cuts, smooth edges.
     Falls back gracefully if rembg is unavailable.
     """
     if not _REMBG_AVAILABLE:
-        return img
+        return img.convert("RGBA")
 
-    # Enhance input
-    img = ImageEnhance.Sharpness(img.convert("RGB")).enhance(1.8)
-    img = ImageEnhance.Contrast(img).enhance(1.1)
+    # Mild enhancement — sharpness helps the model find body edges cleanly
+    rgb = img.convert("RGB")
+    rgb = ImageEnhance.Sharpness(rgb).enhance(1.5)
+    rgb = ImageEnhance.Contrast(rgb).enhance(1.05)
 
-    white_bg = _has_white_bg(img)
-    dark_bg  = _has_dark_bg(img)
+    white_bg = _has_white_bg(rgb)
+    dark_bg  = _has_dark_bg(rgb)
 
-    # Add padding so edges aren't clipped
-    PAD = 50
-    padded = Image.new("RGB", (img.width + PAD*2, img.height + PAD*2), (255, 255, 255))
-    padded.paste(img, (PAD, PAD))
+    # Add white padding so the model doesn't clip shoulders/head at photo edges
+    PAD = 60
+    padded = Image.new("RGB", (rgb.width + PAD * 2, rgb.height + PAD * 2), (255, 255, 255))
+    padded.paste(rgb, (PAD, PAD))
 
-    session = _SESSION_HUMAN or _SESSION_U2NET
+    session = _SESSION  # pre-loaded silueta session
 
     try:
         if white_bg:
+            # White background: use alpha matting for clean hair/edge separation
             result = _rembg_remove(
                 padded, session=session,
                 alpha_matting=True,
-                alpha_matting_foreground_threshold=240,
+                alpha_matting_foreground_threshold=235,
                 alpha_matting_background_threshold=10,
-                alpha_matting_erode_size=10,
+                alpha_matting_erode_size=8,
             )
         elif dark_bg:
+            # Dark background: lower thresholds, then clean up dark residue
             result = _rembg_remove(
                 padded, session=session,
                 alpha_matting=True,
-                alpha_matting_foreground_threshold=190,
+                alpha_matting_foreground_threshold=185,
                 alpha_matting_background_threshold=5,
                 alpha_matting_erode_size=4,
             )
             result = _clean_dark_residue(result, thresh=35)
         else:
+            # Mixed/coloured background: balanced settings
             result = _rembg_remove(
                 padded, session=session,
                 alpha_matting=True,
-                alpha_matting_foreground_threshold=220,
+                alpha_matting_foreground_threshold=215,
                 alpha_matting_background_threshold=8,
-                alpha_matting_erode_size=7,
+                alpha_matting_erode_size=6,
             )
     except Exception:
-        # If alpha matting fails, try without it
+        # Alpha matting failed — try plain removal (still decent quality)
         try:
             result = _rembg_remove(padded, session=session)
         except Exception:
             return img.convert("RGBA")
 
-    # Remove padding
+    # Crop out the padding we added
     result = result.crop((PAD, PAD, result.width - PAD, result.height - PAD))
+    # One-pixel Gaussian blur on the alpha channel softens any jagged edges
     result = _smooth_alpha(result, radius=1)
     return result.convert("RGBA")
+
 
 # ── CONFIG ────────────────────────────────────────────────────────────────────
 BASE_URL = "https://api-resident.fayda.et"
@@ -172,17 +183,10 @@ CORS(app)
 session = requests.Session()
 
 # ── RECAPTCHA SITE KEY CACHE ──────────────────────────────────────────────────
-# We auto-discover the real site key by fetching the Fayda portal JS bundle
-# through a Playwright headless browser (if available) or by scraping the
-# compiled JS files. The key is cached in memory and refreshed every 24 hours.
-#
-# This means: zero manual config, self-healing when Fayda rotates their key.
-
 _rc_key_cache = {"key": "", "ts": 0}
 _RC_KEY_LOCK  = threading.Lock()
 _RC_KEY_TTL   = 86400   # re-fetch once per day
 
-# Browser-like headers that pass Fayda's WAF
 _BROWSER_HEADERS = {
     "User-Agent":                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                                  "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -203,21 +207,11 @@ _BROWSER_HEADERS = {
 
 
 def _scrape_site_key_from_js(portal_html: str, js_base: str) -> str:
-    """
-    Given the portal HTML and base URL for assets, fetch every JS bundle
-    and search for a reCAPTCHA site key (6L...  40-char pattern).
-    Returns the key string or '' if not found.
-    """
-    # Find all JS bundle paths referenced in the HTML
     js_paths = re.findall(r'src=["\']([^"\']*\.js(?:\?[^"\']*)?)["\']', portal_html)
-    # Also look for lazy-loaded chunks in the HTML itself
     chunks   = re.findall(r'["\']([^"\']*chunk[^"\']*\.js)["\']', portal_html)
-    js_paths = list(dict.fromkeys(js_paths + chunks))  # dedupe, preserve order
-
-    # Pattern: reCAPTCHA site keys are always 6L + 38 alphanumeric/punct chars
+    js_paths = list(dict.fromkeys(js_paths + chunks))
     KEY_RE = re.compile(r'\b(6L[0-9A-Za-z_\-]{38})\b')
-
-    for path in js_paths[:30]:   # cap at 30 bundles to be fast
+    for path in js_paths[:30]:
         if path.startswith("http"):
             url = path
         elif path.startswith("/"):
@@ -233,41 +227,27 @@ def _scrape_site_key_from_js(portal_html: str, js_base: str) -> str:
                     return m.group(1)
         except Exception:
             pass
-
-    # Also search the HTML itself (some SPAs inline the key)
     m = KEY_RE.search(portal_html)
     if m:
         print(f"[rc_key] Found in HTML: {m.group(1)[:20]}…")
         return m.group(1)
-
     return ""
 
 
 def _fetch_site_key_fresh() -> str:
-    """
-    Try multiple strategies to get the live reCAPTCHA site key:
-    1. Try Playwright headless (renders JS, most reliable)
-    2. Fetch portal HTML + JS bundles (works for many SPAs)
-    3. Try the Fayda API's own OPTIONS/preflight response headers
-    Returns the key or '' on complete failure.
-    """
-    # ── Strategy 1: Playwright (if installed) ─────────────────────────────
     try:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             page    = browser.new_page()
             keys_found = []
-
             def on_request(req):
                 m = re.search(r'[?&]k=(6L[0-9A-Za-z_\-]{38})', req.url)
                 if m:
                     keys_found.append(m.group(1))
-
             page.on("request", on_request)
             page.goto(PORTAL, wait_until="networkidle", timeout=30000)
             browser.close()
-
             if keys_found:
                 key = keys_found[0]
                 print(f"[rc_key] Playwright found: {key[:20]}…")
@@ -277,13 +257,12 @@ def _fetch_site_key_fresh() -> str:
     except Exception as e:
         print(f"[rc_key] Playwright failed: {e}")
 
-    # ── Strategy 2: Fetch HTML + JS bundles ───────────────────────────────
     try:
         r = session.get(PORTAL, headers=_BROWSER_HEADERS, timeout=20)
         if r.status_code == 200 and len(r.text) > 100:
             from urllib.parse import urlparse
-            parsed   = urlparse(PORTAL)
-            js_base  = f"{parsed.scheme}://{parsed.netloc}"
+            parsed  = urlparse(PORTAL)
+            js_base = f"{parsed.scheme}://{parsed.netloc}"
             key = _scrape_site_key_from_js(r.text, js_base)
             if key:
                 return key
@@ -293,14 +272,11 @@ def _fetch_site_key_fresh() -> str:
     except Exception as e:
         print(f"[rc_key] HTML scrape failed: {e}")
 
-    # ── Strategy 3: Check known CDN paths for the app bundle ──────────────
-    # Many React apps have predictable chunk names; try a few
     KEY_RE = re.compile(r'\b(6L[0-9A-Za-z_\-]{38})\b')
     for path in ["/static/js/main.chunk.js", "/static/js/2.chunk.js",
                  "/main.js", "/app.js", "/bundle.js", "/vendor.js"]:
         try:
-            r = session.get(PORTAL.rstrip("/") + path,
-                            headers=_BROWSER_HEADERS, timeout=10)
+            r = session.get(PORTAL.rstrip("/") + path, headers=_BROWSER_HEADERS, timeout=10)
             if r.status_code == 200:
                 m = KEY_RE.search(r.text)
                 if m:
@@ -314,14 +290,9 @@ def _fetch_site_key_fresh() -> str:
 
 
 def get_recaptcha_site_key() -> str:
-    """
-    Returns the cached reCAPTCHA site key, refreshing if stale (> 24 h).
-    Thread-safe.
-    """
     with _RC_KEY_LOCK:
         if _rc_key_cache["key"] and (time.time() - _rc_key_cache["ts"]) < _RC_KEY_TTL:
             return _rc_key_cache["key"]
-
         print("[rc_key] Refreshing reCAPTCHA site key…")
         key = _fetch_site_key_fresh()
         if key:
@@ -333,7 +304,6 @@ def get_recaptcha_site_key() -> str:
         return _rc_key_cache["key"]
 
 
-# Kick off background key fetch at startup so the first request is fast
 threading.Thread(target=get_recaptcha_site_key, daemon=True).start()
 
 
@@ -577,7 +547,7 @@ def draw_rotated_date(base_img, text, x, y_top, y_bottom, font):
 
 
 def gregorian_to_ethiopian(year: int, month: int, day: int) -> tuple:
-    JDN_EPOCH_OFFSET_AMETE_MIHRET = 1723856
+    JDN_EPOCH_OFFSET_AMETE_MIHRET = 1723855  # corrected offset
     def _jdn(y, m, d):
         a  = (14 - m) // 12
         y2 = y + 4800 - a
@@ -744,16 +714,8 @@ def index():
 
 @app.route("/api/config", methods=["GET"])
 def route_config():
-    """
-    Returns the reCAPTCHA site key to the frontend.
-    Key is discovered automatically — no manual config needed.
-    Includes a 'ready' flag so the UI can wait if discovery is still running.
-    """
     key = get_recaptcha_site_key()
-    return jsonify({
-        "recaptchaSiteKey": key,
-        "ready": bool(key),
-    })
+    return jsonify({"recaptchaSiteKey": key, "ready": bool(key)})
 
 
 @app.route("/api/verify", methods=["POST"])
@@ -761,12 +723,10 @@ def route_verify():
     body          = request.get_json(force=True)
     id_number     = body.get("idNumber", "").strip()
     captcha_value = body.get("captchaValue", "").strip()
-
     if not id_number:
         return jsonify({"error": "idNumber required"}), 400
     if not captcha_value:
         return jsonify({"error": "captchaValue required"}), 400
-
     try:
         token = api_verify(id_number, captcha_value)
         return jsonify({"token": token, "message": "OTP sent to registered phone"})
@@ -782,10 +742,8 @@ def route_validate():
     otp       = body.get("otp", "").strip()
     unique_id = body.get("uniqueId", "").strip()
     token     = body.get("token", "").strip()
-
     if not all([otp, unique_id, token]):
         return jsonify({"error": "otp, uniqueId and token required"}), 400
-
     try:
         data    = api_validate_otp(otp, unique_id, token)
         preview = {
@@ -845,27 +803,21 @@ def route_download_photo():
     cache = getattr(app, "_id_cache", None)
     if not cache:
         return jsonify({"error": "No authenticated session. Please verify OTP first."}), 400
-
     photo_b64 = cache["data"].get("photo", "")
     if not photo_b64:
         return jsonify({"error": "No photo found in identity data."}), 404
-
     try:
         body = request.get_json(force=True, silent=True) or {}
         size = body.get("size", [600, 700])
         w, h = int(size[0]), int(size[1])
-
         photo_img = decode_photo_b64(photo_b64)
         if not photo_img:
             return jsonify({"error": "Failed to decode photo."}), 500
-
         photo_rgb     = photo_img.convert("RGB")
         photo_resized = photo_rgb.resize((w, h), Image.LANCZOS)
-
         buf = io.BytesIO()
         photo_resized.save(buf, format="PNG", dpi=(300, 300))
         buf.seek(0)
-
         full_name = (
             cache["data"].get("fullName", {}).get("eng", "photo").replace(" ", "_")
         )
@@ -881,6 +833,3 @@ def route_download_photo():
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
-
-
-
