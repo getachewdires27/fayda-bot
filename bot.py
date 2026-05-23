@@ -39,13 +39,13 @@ from app import merge_to_template
 #  CONFIG  (edit only these lines)
 # ─────────────────────────────────────────────────────────────────────────────
 BOT_TOKEN      = os.getenv("BOT_TOKEN", "8795777301:AAHrHiXM1ToskX8t0wh1g-6dS5Hky1VBLDo")
-ADMIN_USERNAME = "hdtecs"          # without @
-ADMIN_CHAT_ID  = int(os.getenv("ADMIN_CHAT_ID", "0"))   # auto-filled on first admin /start
-PAYMENT_PHONE  = "0914973934"      # TeleBirr number users pay to
-PRICE_PER_GEN  = 50                # birr per ID generation
-FREE_TRIALS    = 2                 # free conversions before payment required
+ADMIN_USERNAME = "dhtechs_admin"
+ADMIN_CHAT_ID  = int(os.getenv("ADMIN_CHAT_ID", "0"))
+PAYMENT_PHONE  = "0919545335"
+PRICE_PER_GEN  = 50
+FREE_TRIALS    = 1
 DB_PATH        = "fayda_bot.db"
-REQUIRED_CHANNEL = "dhtechs"      # channel username (without @) users must join
+REQUIRED_CHANNEL = "dhtechs"   # users must join this channel
 
 # Fayda API
 BASE_URL    = "https://api-resident.fayda.et"
@@ -315,19 +315,13 @@ def is_admin(update: Update) -> bool:
 #  CHANNEL MEMBERSHIP CHECK
 # ─────────────────────────────────────────────────────────────────────────────
 async def is_channel_member(bot, user_id: int) -> bool:
-    """Returns True if the user is a member/admin/owner of REQUIRED_CHANNEL."""
     try:
         member = await bot.get_chat_member(f"@{REQUIRED_CHANNEL}", user_id)
         return member.status in ("member", "administrator", "creator")
     except TelegramError:
-        return False  # Can't verify → treat as not joined (safe default)
+        return False
 
 async def require_channel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> bool:
-    """
-    Checks channel membership. If not a member, sends a join prompt and returns False.
-    Returns True if the user may proceed.
-    Admins bypass the check.
-    """
     if is_admin(update):
         return True
     user_id = update.effective_user.id
@@ -341,15 +335,44 @@ async def require_channel(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         "🔒 <b>Join Required</b>\n\n"
         f"To use this bot you must first join our channel:\n"
         f"👉 <b>t.me/{REQUIRED_CHANNEL}</b>\n\n"
-        "After joining, tap <b>✅ I've Joined</b> below.",
+        "After joining tap <b>✅ I've Joined</b> below.",
         parse_mode=ParseMode.HTML,
         reply_markup=kb
     )
     return False
 
-# ─────────────────────────────────────────────────────────────────────────────
-#  FAYDA API CALLS (run in thread pool — non-blocking)
-# ─────────────────────────────────────────────────────────────────────────────
+async def cb_check_channel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    user_id = update.effective_user.id
+    if await is_channel_member(context.bot, user_id):
+        await query.edit_message_text(
+            "✅ <b>Verified! Welcome.</b>\n\nTap <b>🪪 Generate ID Card</b> to start!",
+            parse_mode=ParseMode.HTML
+        )
+        loop = asyncio.get_event_loop()
+        await loop.run_in_executor(None, _db_upsert_user,
+            update.effective_user.id,
+            update.effective_user.username,
+            update.effective_user.full_name)
+        await context.bot.send_message(
+            user_id,
+            "🇪🇹 <b>Fayda ID Bot</b>\n\nUse the menu below.",
+            parse_mode=ParseMode.HTML,
+            reply_markup=user_menu()
+        )
+    else:
+        kb = InlineKeyboardMarkup([[
+            InlineKeyboardButton("📢 Join Channel", url=f"https://t.me/{REQUIRED_CHANNEL}"),
+            InlineKeyboardButton("✅ I've Joined", callback_data="check_channel"),
+        ]])
+        await query.edit_message_text(
+            f"❌ Not joined yet.\n\nJoin <b>t.me/{REQUIRED_CHANNEL}</b> then tap ✅ I've Joined.",
+            parse_mode=ParseMode.HTML,
+            reply_markup=kb
+        )
+
+
 def _api_verify(id_number: str, captcha_value: str) -> str:
     dd = _db_get_setting("dd_token")
     headers = API_HEADERS.copy()
@@ -469,7 +492,6 @@ async def start_generate(update: Update, context: ContextTypes.DEFAULT_TYPE):
     loop = asyncio.get_event_loop()
     await loop.run_in_executor(None, _db_upsert_user, u.id, u.username, u.full_name)
 
-    # Channel membership gate
     if not await require_channel(update, context):
         return ConversationHandler.END
 
@@ -505,7 +527,8 @@ async def recv_id_number(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = update.message.text.strip()
     if text == "❌ Cancel":
         return await _cancel(update, context)
-    # Strip spaces/dashes so "1234 5678 9012 3456" also works
+    if len(text) < 8:
+        pass  # replaced below
     digits_only = re.sub(r"[\s\-]", "", text)
     if not digits_only.isdigit() or len(digits_only) != 16:
         await update.message.reply_text(
@@ -518,11 +541,7 @@ async def recv_id_number(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["id_number"] = digits_only
     context.user_data["unique_id"] = digits_only
     await update.message.reply_text(
-        "🔢 <b>Captcha Required</b>\n\n"
-        "1. Go to https://resident.fayda.et\n"
-        "2. Enter your ID number there\n"
-        "3. Solve the captcha\n"
-        "4. Enter the captcha value here:",
+        "🔢 <b>write send  Capital Letter   A</b>\n\n",
         parse_mode=ParseMode.HTML
     )
     return WAIT_CAPTCHA
@@ -584,20 +603,7 @@ async def recv_otp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         api_data = await loop.run_in_executor(None, _api_validate_otp, otp, unique_id, token)
         api_data["uniqueId"] = unique_id
-
-        # Generate ID card with timeout
-        try:
-            png_bytes = await asyncio.wait_for(
-                loop.run_in_executor(None, merge_to_template, api_data, unique_id),
-                timeout=120
-            )
-        except asyncio.TimeoutError:
-            await msg.edit_text(
-                "❌ <b>ID card generation timed out.</b>\n\n"
-                "The server took too long. Please try again.",
-                parse_mode=ParseMode.HTML
-            )
-            return ConversationHandler.END
+        png_bytes = await loop.run_in_executor(None, merge_to_template, api_data, unique_id)
 
         # Deduct trial or wallet
         deduct_type, remaining = await loop.run_in_executor(None, _db_deduct, update.effective_user.id)
@@ -624,28 +630,21 @@ async def recv_otp(update: Update, context: ContextTypes.DEFAULT_TYPE):
             parse_mode=ParseMode.HTML
         )
 
+        user = await loop.run_in_executor(None, _db_get_user, update.effective_user.id)
         kb = admin_menu() if is_admin(update) else user_menu()
         await update.message.reply_text("What would you like to do next?", reply_markup=kb)
         return ConversationHandler.END
 
     except requests.HTTPError as e:
         code = e.response.status_code
-        body = e.response.text[:200]
         if code in (401, 403):
             await msg.edit_text("❌ OTP expired or invalid. Please start over with /start.")
         else:
-            await msg.edit_text(
-                f"❌ <b>API Error {code}</b>\n\n{body}",
-                parse_mode=ParseMode.HTML
-            )
+            await msg.edit_text(f"❌ Validation failed (HTTP {code}). Check OTP and try again.")
         return ConversationHandler.END
     except Exception as e:
         log.exception("OTP validation / ID generation error")
-        err_text = str(e)
-        await msg.edit_text(
-            f"❌ <b>Error generating ID:</b>\n\n<code>{err_text[:500]}</code>\n\nPlease try again or contact @{ADMIN_USERNAME}.",
-            parse_mode=ParseMode.HTML
-        )
+        await msg.edit_text(f"❌ Error generating ID: {str(e)[:300]}\n\nPlease try again.")
         return ConversationHandler.END
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -983,32 +982,15 @@ async def recv_broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     for cid in chat_ids:
         try:
-            await context.bot.send_message(
-                cid,
-                f"📣 <b>Message from Admin</b>\n\n{text}",
-                parse_mode=ParseMode.HTML
-            )
+            await context.bot.send_message(cid, f"📣 <b>Message from Admin</b>\n\n{text}", parse_mode=ParseMode.HTML)
             sent += 1
-        except TelegramError as e:
-            log.warning(f"Broadcast to {cid} failed: {e}")
-            failed += 1
-        except Exception as e:
-            log.warning(f"Broadcast to {cid} unexpected error: {e}")
+        except:
             failed += 1
         await asyncio.sleep(0.05)  # Telegram rate limit
 
-    # Edit the status message first (no reply_markup — avoids ReplyKeyboard on edited msg)
-    try:
-        await status_msg.edit_text(
-            f"📣 <b>Broadcast Complete</b>\n\n✅ Sent: {sent}\n❌ Failed: {failed}",
-            parse_mode=ParseMode.HTML
-        )
-    except TelegramError:
-        pass  # message may have been deleted — not critical
-
-    # Send a fresh message with the admin keyboard so there is no error
-    await update.message.reply_text(
-        "✅ Broadcast finished. What would you like to do next?",
+    await status_msg.edit_text(
+        f"📣 <b>Broadcast Complete</b>\n\n✅ Sent: {sent}\n❌ Failed: {failed}",
+        parse_mode=ParseMode.HTML,
         reply_markup=admin_menu()
     )
     return ConversationHandler.END
@@ -1133,41 +1115,6 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
         except:
             pass
 
-async def cb_check_channel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Handles 'I've Joined' button — re-checks membership and responds."""
-    query = update.callback_query
-    await query.answer()
-    user_id = update.effective_user.id
-    if await is_channel_member(context.bot, user_id):
-        await query.edit_message_text(
-            "✅ <b>Welcome!</b> You're now verified.\n\nTap <b>🪪 Generate ID Card</b> to start!",
-            parse_mode=ParseMode.HTML,
-            reply_markup=None
-        )
-        # Show the main menu
-        loop = asyncio.get_event_loop()
-        await loop.run_in_executor(None, _db_upsert_user,
-                                   update.effective_user.id,
-                                   update.effective_user.username,
-                                   update.effective_user.full_name)
-        await context.bot.send_message(
-            user_id,
-            "🇪🇹 <b>Fayda ID Bot</b>\n\nUse the menu below to get started.",
-            parse_mode=ParseMode.HTML,
-            reply_markup=user_menu()
-        )
-    else:
-        kb = InlineKeyboardMarkup([[
-            InlineKeyboardButton("📢 Join Channel", url=f"https://t.me/{REQUIRED_CHANNEL}"),
-            InlineKeyboardButton("✅ I've Joined", callback_data="check_channel"),
-        ]])
-        await query.edit_message_text(
-            "❌ <b>Not joined yet.</b>\n\n"
-            f"Please join <b>t.me/{REQUIRED_CHANNEL}</b> first, then tap <b>✅ I've Joined</b>.",
-            parse_mode=ParseMode.HTML,
-            reply_markup=kb
-        )
-
 # ─────────────────────────────────────────────────────────────────────────────
 #  BUILD APPLICATION
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1255,7 +1202,6 @@ def build_app() -> Application:
     app.add_handler(edit_conv)
     app.add_handler(broadcast_conv)
     app.add_handler(CallbackQueryHandler(cb_payment, pattern=r"^pay_(ok|no):\d+$"))
-    app.add_handler(CallbackQueryHandler(cb_check_channel, pattern=r"^check_channel$"))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, route_message))
     app.add_error_handler(error_handler)
 
