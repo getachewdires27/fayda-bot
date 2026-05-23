@@ -1,4 +1,3 @@
-
 # -*- coding: utf-8 -*-
 import os
 import io
@@ -54,46 +53,39 @@ TEMPLATE_PATH = "static/template/id_template.png"
 UPLOAD_DIR    = "static/uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
+app     = Flask(__name__)
+CORS(app)
+session = requests.Session()
+
 # ── BACKGROUND REMOVAL (memory-efficient) ─────────────────────────────────────
-# The rembg session is created once and reused — avoids reloading the ~170 MB
-# ONNX model on every call.  We use "u2netp" (the small/fast variant) instead
-# of the default "u2net" to cut RAM usage by ~4×.  alpha_matting=True keeps
-# fine edges (hair, hijab borders) intact instead of cropping them.
+# Session loaded once (not per-call), uses u2netp (~4x smaller than u2net).
+# Image downscaled to 1024px before inference to cut peak RAM 50-70%.
+# alpha_matting=True preserves fine edges (hair, scarves) instead of clipping.
 
 _rembg_session = None
 _rembg_lock    = threading.Lock()
 
 
 def _get_rembg_session():
-    """Return the shared rembg session, creating it on first call."""
     global _rembg_session
     if _rembg_session is None:
         with _rembg_lock:
             if _rembg_session is None:
-                # u2netp is ~4× smaller than u2net and fits in low-memory envs
                 _rembg_session = rembg_new_session("u2netp")
     return _rembg_session
 
 
 def remove_bg(img: Image.Image) -> Image.Image:
-    """
-    Remove the background from *img* in a memory-efficient way:
-    1. Downscale to at most 1024 px on the long side before inference
-       (saves ~50–70 % peak RAM while keeping quality acceptable for ID cards).
-    2. Run rembg with alpha_matting=True so fine edges (hair, scarves) are
-       kept instead of being clipped.
-    3. Upscale the resulting RGBA mask back to the original size.
-    """
-    orig_size = img.size                         # (w, h)
+    orig_size = img.size
     MAX_SIDE  = 1024
 
-    # --- downscale for inference ---
     long_side = max(orig_size)
     if long_side > MAX_SIDE:
         scale     = MAX_SIDE / long_side
-        infer_w   = max(1, int(orig_size[0] * scale))
-        infer_h   = max(1, int(orig_size[1] * scale))
-        infer_img = img.resize((infer_w, infer_h), Image.LANCZOS)
+        infer_img = img.resize(
+            (max(1, int(orig_size[0] * scale)), max(1, int(orig_size[1] * scale))),
+            Image.LANCZOS
+        )
     else:
         infer_img = img
 
@@ -103,26 +95,18 @@ def remove_bg(img: Image.Image) -> Image.Image:
         result = remove(
             infer_img,
             session=session,
-            alpha_matting=True,              # preserves hair / scarf edges
+            alpha_matting=True,
             alpha_matting_foreground_threshold=240,
             alpha_matting_background_threshold=10,
             alpha_matting_erode_size=10,
         )
     except Exception:
-        # alpha_matting can fail on some builds — fall back to plain removal
         result = remove(infer_img, session=session)
 
     result = result.convert("RGBA")
-
-    # --- upscale mask back to original size ---
     if result.size != orig_size:
         result = result.resize(orig_size, Image.LANCZOS)
-
     return result
-
-app     = Flask(__name__)
-CORS(app)
-session = requests.Session()
 
 # ── RECAPTCHA SITE KEY CACHE ──────────────────────────────────────────────────
 # We auto-discover the real site key by fetching the Fayda portal JS bundle
@@ -461,77 +445,50 @@ def generate_qr_bytes(data: dict) -> bytes:
 
 
 def create_barcode_img(fan: str) -> Image.Image:
-    # Canvas: number row (44 px) + barcode row (70 px) = 114 px total
-    NUM_H  = 44
-    BAR_H  = 70
-    WIDTH  = 380
-
     code128   = barcode.get("code128", fan, writer=ImageWriter())
     raw_bytes = io.BytesIO()
     code128.write(
         raw_bytes,
-        options={"module_width": 0.35, "module_height": 28,
-                 "quiet_zone": 1, "write_text": False}
+        options={"module_width": 0.3, "module_height": 25,
+                 "quiet_zone": 2, "write_text": False}
     )
     raw_bytes.seek(0)
-    raw = Image.open(raw_bytes).convert("RGBA").resize((WIDTH, BAR_H), Image.LANCZOS)
+    raw = Image.open(raw_bytes).convert("RGBA").resize((350, 58), Image.LANCZOS)
 
-    final = Image.new("RGBA", (WIDTH, NUM_H + BAR_H), (255, 255, 255, 255))
+    final = Image.new("RGBA", (350, 98), (255, 255, 255, 0))
     draw  = ImageDraw.Draw(final)
-
-    # FAN number — large, bold, centred above barcode (matches aaaa reference)
+    draw.rectangle([(0, 0), (350, 40)], fill="white")
     try:
-        font_num = ImageFont.truetype("arialbd.ttf", 36)
+        font = ImageFont.truetype("arial.ttf", 34)
     except Exception:
-        try:
-            font_num = ImageFont.truetype("arial.ttf", 36)
-        except Exception:
-            font_num = ImageFont.load_default()
-
-    bbox = draw.textbbox((0, 0), fan, font=font_num)
-    tw   = bbox[2] - bbox[0]
-    th   = bbox[3] - bbox[1]
-    draw.text(((WIDTH - tw) // 2, (NUM_H - th) // 2), fan,
-              fill="black", font=font_num)
-
-    final.paste(raw, (0, NUM_H), raw)
+        font = ImageFont.load_default()
+    bbox = draw.textbbox((0, 0), fan, font=font)
+    w    = bbox[2] - bbox[0]
+    h    = bbox[3] - bbox[1]
+    draw.text(((350 - w) / 2, (40 - h) / 2), fan, fill="black", font=font)
+    final.paste(raw, (0, 40), raw)
     return final
 
 
 def create_fin_img(fin_digits: str) -> Image.Image:
-    # Group digits as 4-4-4  e.g. "9361 9631 5294"
     fin_formatted = " ".join(
         [fin_digits[i:i+4] for i in range(0, min(12, len(fin_digits)), 4)]
     )
-    # Taller canvas so labels + value both fit comfortably (matches aaaa)
-    W, H = 440, 70
-    img  = Image.new("RGBA", (W, H), (255, 255, 255, 255))
+    img  = Image.new("RGBA", (372, 57), (255, 255, 255, 255))
     draw = ImageDraw.Draw(img)
-
     try:
-        font_label = ImageFont.truetype("NotoSansEthiopic-Regular.ttf", 26)
+        font_label = ImageFont.truetype("NotoSansEthiopic-Regular.ttf", 24)
+        font_value = ImageFont.truetype("arial.ttf", 28)
     except Exception:
-        font_label = ImageFont.load_default()
-    try:
-        font_value = ImageFont.truetype("arial.ttf", 32)
-    except Exception:
-        font_value = ImageFont.load_default()
-
-    # Left column: Ethiopic labels stacked
-    LABEL_X  = 4
-    draw.text((LABEL_X,  2), "ፋይዳ",     fill=BLACK, font=font_label)
-    draw.text((LABEL_X, 36), "ልዩ ቁጥር", fill=BLACK, font=font_label)
-
-    # Vertical divider
-    DIV_X = 112
-    draw.line([(DIV_X, 2), (DIV_X, H - 4)], fill=BLACK, width=4)
-
-    # Right column: FIN value, vertically centred
+        font_label = font_value = ImageFont.load_default()
+    draw.text((5,  2), "ፋይዳ",     fill=BLACK, font=font_label)
+    draw.text((5, 25), "ልዩ ቁጥር", fill=BLACK, font=font_label)
+    draw.line([(100, 2), (100, 48)], fill=BLACK, width=5)
     fin_str = f"FIN {fin_formatted}"
     bbox    = draw.textbbox((0, 0), fin_str, font=font_value)
-    fh      = bbox[3] - bbox[1]
-    draw.text((DIV_X + 10, (H - fh) // 2), fin_str, fill=BLACK, font=font_value)
-
+    fw = bbox[2] - bbox[0]
+    fh = bbox[3] - bbox[1]
+    draw.text((110, (57 - fh) // 2), fin_str, fill=BLACK, font=font_value)
     return img
 
 
@@ -613,7 +570,7 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
     font_value        = _font("NotoSansEthiopic-Regular.ttf", 32)
     font_value_yellow = _font("NotoSansEthiopic-Regular.ttf", 24)
     font_date         = _font("arial.ttf", 24)
-    font_sn           = _font("arial.ttf", 26)
+    font_sn           = _font("arial.ttf", 18)
 
     x, y = 417, 112
     draw.text((x, y), "ሙሉ ስም | Full Name", fill=ORANGE_RED, font=font_value_yellow)
@@ -684,7 +641,7 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
             try:
                 photo_no_bg = remove_bg(photo_img)
             except Exception:
-                photo_no_bg = photo_img.convert("RGBA")
+                photo_no_bg = photo_img
             photo_large = photo_no_bg.resize((350, 400), Image.LANCZOS)
             photo_small = photo_no_bg.resize((124, 124), Image.LANCZOS)
             template.paste(photo_large, PHOTO_LARGE_POS, photo_large)
@@ -707,7 +664,7 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
     template.paste(qr_img, QR_BACK_POS, qr_img)
 
     sn = fan[-12:] if len(fan) >= 12 else fan
-    draw.text(SN_POS, f"SN : {sn}", fill=BLACK, font=font_sn)
+    draw.text(SN_POS, sn, fill=BLACK, font=font_sn)
 
     out = io.BytesIO()
     template.save(out, format="PNG", dpi=(DPI, DPI))
@@ -860,6 +817,3 @@ def route_download_photo():
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
-
-
-
