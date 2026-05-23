@@ -15,7 +15,120 @@ from flask import Flask, request, jsonify, send_file, render_template_string, Re
 from flask_cors import CORS
 from PIL import Image, ImageDraw, ImageFont
 from barcode.writer import ImageWriter
-from rembg import remove
+# rembg is optional — if not installed or missing onnxruntime, the bot still works fine
+try:
+    from rembg import remove as _rembg_remove, new_session as _rembg_new_session
+    _REMBG_AVAILABLE = True
+    # Pre-load the human segmentation model (best for portrait photos)
+    try:
+        _SESSION_HUMAN = _rembg_new_session("u2net_human_seg")
+    except Exception:
+        _SESSION_HUMAN = None
+    try:
+        _SESSION_U2NET = _rembg_new_session("u2net")
+    except Exception:
+        _SESSION_U2NET = None
+except Exception:
+    _REMBG_AVAILABLE = False
+    _SESSION_HUMAN = None
+    _SESSION_U2NET = None
+
+from PIL import ImageEnhance, ImageFilter
+import numpy as np
+
+def _has_white_bg(img: Image.Image, threshold=230, ratio=0.22) -> bool:
+    arr = np.array(img.convert("RGB"))
+    h, w = arr.shape[:2]
+    m = max(15, int(min(h, w) * 0.10))
+    corners = [arr[:m,:m], arr[:m,-m:], arr[-m:,:m], arr[-m:,-m:]]
+    light = total = 0
+    for c in corners:
+        light += int(np.sum(np.all(c > threshold, axis=2)))
+        total += c.shape[0] * c.shape[1]
+    return (light / total) >= ratio
+
+def _has_dark_bg(img: Image.Image, threshold=55, ratio=0.25) -> bool:
+    arr = np.array(img.convert("RGB"))
+    h, w = arr.shape[:2]
+    m = max(15, int(min(h, w) * 0.10))
+    corners = [arr[:m,:m], arr[:m,-m:], arr[-m:,:m], arr[-m:,-m:]]
+    dark = total = 0
+    for c in corners:
+        dark  += int(np.sum(np.all(c < threshold, axis=2)))
+        total += c.shape[0] * c.shape[1]
+    return (dark / total) >= ratio
+
+def _smooth_alpha(img_rgba: Image.Image, radius: int = 1) -> Image.Image:
+    r, g, b, a = img_rgba.split()
+    a = a.filter(ImageFilter.GaussianBlur(radius=radius))
+    return Image.merge("RGBA", (r, g, b, a))
+
+def _clean_dark_residue(img_rgba: Image.Image, thresh: int = 35) -> Image.Image:
+    arr = np.array(img_rgba).copy()
+    r, g, b, a = arr[:,:,0], arr[:,:,1], arr[:,:,2], arr[:,:,3]
+    mask = (r < thresh) & (g < thresh) & (b < thresh) & (a < 200)
+    arr[mask, 3] = 0
+    return Image.fromarray(arr, "RGBA")
+
+def remove(img: Image.Image) -> Image.Image:
+    """
+    Smart background removal with human-segmentation model.
+    Falls back gracefully if rembg is unavailable.
+    """
+    if not _REMBG_AVAILABLE:
+        return img
+
+    # Enhance input
+    img = ImageEnhance.Sharpness(img.convert("RGB")).enhance(1.8)
+    img = ImageEnhance.Contrast(img).enhance(1.1)
+
+    white_bg = _has_white_bg(img)
+    dark_bg  = _has_dark_bg(img)
+
+    # Add padding so edges aren't clipped
+    PAD = 50
+    padded = Image.new("RGB", (img.width + PAD*2, img.height + PAD*2), (255, 255, 255))
+    padded.paste(img, (PAD, PAD))
+
+    session = _SESSION_HUMAN or _SESSION_U2NET
+
+    try:
+        if white_bg:
+            result = _rembg_remove(
+                padded, session=session,
+                alpha_matting=True,
+                alpha_matting_foreground_threshold=240,
+                alpha_matting_background_threshold=10,
+                alpha_matting_erode_size=10,
+            )
+        elif dark_bg:
+            result = _rembg_remove(
+                padded, session=session,
+                alpha_matting=True,
+                alpha_matting_foreground_threshold=190,
+                alpha_matting_background_threshold=5,
+                alpha_matting_erode_size=4,
+            )
+            result = _clean_dark_residue(result, thresh=35)
+        else:
+            result = _rembg_remove(
+                padded, session=session,
+                alpha_matting=True,
+                alpha_matting_foreground_threshold=220,
+                alpha_matting_background_threshold=8,
+                alpha_matting_erode_size=7,
+            )
+    except Exception:
+        # If alpha matting fails, try without it
+        try:
+            result = _rembg_remove(padded, session=session)
+        except Exception:
+            return img.convert("RGBA")
+
+    # Remove padding
+    result = result.crop((PAD, PAD, result.width - PAD, result.height - PAD))
+    result = _smooth_alpha(result, radius=1)
+    return result.convert("RGBA")
 
 # ── CONFIG ────────────────────────────────────────────────────────────────────
 BASE_URL = "https://api-resident.fayda.et"
@@ -464,7 +577,7 @@ def draw_rotated_date(base_img, text, x, y_top, y_bottom, font):
 
 
 def gregorian_to_ethiopian(year: int, month: int, day: int) -> tuple:
-    JDN_EPOCH_OFFSET_AMETE_MIHRET = 1723855  # was 1723856, off by 1
+    JDN_EPOCH_OFFSET_AMETE_MIHRET = 1723856
     def _jdn(y, m, d):
         a  = (14 - m) // 12
         y2 = y + 4800 - a
@@ -480,6 +593,7 @@ def gregorian_to_ethiopian(year: int, month: int, day: int) -> tuple:
     eth_month = r // 30 + 1
     eth_day   = r % 30 + 1
     return eth_year, eth_month, eth_day
+
 
 def merge_to_template(api_data: dict, unique_id: str) -> bytes:
     full_name_eng   = api_data.get("fullName", {}).get("eng", "")
