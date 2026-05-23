@@ -15,58 +15,7 @@ from flask import Flask, request, jsonify, send_file, render_template_string, Re
 from flask_cors import CORS
 from PIL import Image, ImageDraw, ImageFont
 from barcode.writer import ImageWriter
-# rembg disabled — uses too much RAM on free hosting (512MB limit)
-# The ID card works fine with the original photo background
-_REMBG_AVAILABLE = False
-_SESSION_HUMAN = None
-_SESSION_U2NET = None
-
-from PIL import ImageEnhance, ImageFilter
-import numpy as np
-
-def remove(img: Image.Image) -> Image.Image:
-    """
-    Lightweight background removal using OpenCV GrabCut — no AI models needed.
-    Works within 512MB RAM. Best for portrait photos with plain backgrounds.
-    """
-    try:
-        import cv2
-
-        # Convert PIL → OpenCV BGR
-        img_rgb = np.array(img.convert("RGB"))
-        img_bgr = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2BGR)
-        h, w = img_bgr.shape[:2]
-
-        # GrabCut: initialize mask with probable foreground in center 70%
-        mask   = np.zeros((h, w), np.uint8)
-        bgd    = np.zeros((1, 65), np.float64)
-        fgd    = np.zeros((1, 65), np.float64)
-        margin_x = int(w * 0.12)
-        margin_y = int(h * 0.08)
-        rect   = (margin_x, margin_y, w - margin_x * 2, h - margin_y * 2)
-        cv2.grabCut(img_bgr, mask, rect, bgd, fgd, 5, cv2.GC_INIT_WITH_RECT)
-
-        # Pixels marked as definite/probable foreground → keep
-        fg_mask = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
-
-        # Smooth edges
-        fg_mask = cv2.GaussianBlur(fg_mask, (5, 5), 0)
-        _, fg_mask = cv2.threshold(fg_mask, 10, 255, cv2.THRESH_BINARY)
-
-        # Morphological cleanup — fill small holes
-        kernel  = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-        fg_mask = cv2.morphologyEx(fg_mask, cv2.MORPH_CLOSE, kernel, iterations=3)
-        fg_mask = cv2.GaussianBlur(fg_mask, (3, 3), 0)
-
-        # Build RGBA output
-        rgba = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGBA)
-        rgba[:, :, 3] = fg_mask
-        return Image.fromarray(rgba, "RGBA")
-
-    except Exception as e:
-        print(f"[bg_remove] GrabCut failed: {e} — returning original")
-        return img.convert("RGBA")
-
+from rembg import remove
 
 # ── CONFIG ────────────────────────────────────────────────────────────────────
 BASE_URL = "https://api-resident.fayda.et"
@@ -101,8 +50,7 @@ ETH_TOP     = 466 + SHIFT_Y
 ETH_BOTTOM  = 590 + SHIFT_Y
 DATE_X      = 115 + SHIFT_X
 
-_BASE_DIR     = os.path.dirname(os.path.abspath(__file__))
-TEMPLATE_PATH = os.path.join(_BASE_DIR, "static", "template", "id_template.png")
+TEMPLATE_PATH = "static/template/id_template.png"
 UPLOAD_DIR    = "static/uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
@@ -516,7 +464,7 @@ def draw_rotated_date(base_img, text, x, y_top, y_bottom, font):
 
 
 def gregorian_to_ethiopian(year: int, month: int, day: int) -> tuple:
-    JDN_EPOCH_OFFSET_AMETE_MIHRET = 1723856
+    JDN_EPOCH_OFFSET_AMETE_MIHRET = 1723855  # was 1723856, off by 1
     def _jdn(y, m, d):
         a  = (14 - m) // 12
         y2 = y + 4800 - a
@@ -532,7 +480,6 @@ def gregorian_to_ethiopian(year: int, month: int, day: int) -> tuple:
     eth_month = r // 30 + 1
     eth_day   = r % 30 + 1
     return eth_year, eth_month, eth_day
-
 
 def merge_to_template(api_data: dict, unique_id: str) -> bytes:
     full_name_eng   = api_data.get("fullName", {}).get("eng", "")
