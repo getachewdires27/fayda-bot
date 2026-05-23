@@ -1,62 +1,71 @@
-# Fayda ID Bot — Deployment Guide
+# Fayda ID Bot v3 — No-Git Deployment Guide
 
-## Free 24/7 Hosting on Render.com
+## Option 1: Render.com (FREE, 24/7, NO Git needed)
 
-Render's **free tier** keeps workers alive continuously (no sleep for background workers).
+### Step 1 — Create a free account
+Go to https://render.com and sign up (free).
 
-### Steps
+### Step 2 — Upload your code as a zip
+1. Go to https://render.com/deploy
+2. Click **"New +"** → **"Background Worker"**
+3. Choose **"Deploy from ZIP"** (no Git needed!)
+4. Upload the `fayda_bot_v3_fixed.zip` file
 
-1. **Push your code to GitHub**
-   ```bash
-   git init
-   git add .
-   git commit -m "Fayda bot"
-   git remote add origin https://github.com/YOUR_USERNAME/fayda-bot.git
-   git push -u origin main
-   ```
+### Step 3 — Configure
+- **Name:** fayda-id-bot (or anything)
+- **Runtime:** Python 3
+- **Build Command:** `pip install -r requirements.txt`
+- **Start Command:** `python bot.py`
 
-2. **Create a free Render account** → https://render.com
+### Step 4 — Set environment variables
+Click **"Environment"** tab and add:
+| Key | Value |
+|-----|-------|
+| BOT_TOKEN | Your token from @BotFather |
+| ADMIN_CHAT_ID | Your Telegram numeric user ID |
 
-3. **New → Background Worker**
-   - Connect your GitHub repo
-   - Render auto-detects `render.yaml`
-
-4. **Set environment variables** in Render dashboard:
-   | Key | Value |
-   |-----|-------|
-   | `BOT_TOKEN` | Your bot token from @BotFather |
-   | `ADMIN_CHAT_ID` | Your Telegram numeric ID |
-
-5. **Click Deploy** — your bot is live 24/7 for free!
+### Step 5 — Deploy
+Click **"Create Background Worker"** — it builds and runs 24/7 for FREE!
 
 ---
 
-## Alternative: Railway.app
+## Option 2: Railway.app (FREE $5/month credit, NO Git needed)
 
-1. https://railway.app → New Project → Deploy from GitHub
-2. Set BOT_TOKEN and ADMIN_CHAT_ID in Variables tab
-3. Deploy — free $5/month credit
+1. Go to https://railway.app → Sign up free
+2. Click **"New Project"** → **"Deploy from ZIP"**
+3. Upload `fayda_bot_v3_fixed.zip`
+4. Click **"Variables"** tab → Add:
+   - `BOT_TOKEN` = your token
+   - `ADMIN_CHAT_ID` = your chat id
+5. Click **Deploy** ✅
 
 ---
 
-## Changes in this version (v3)
+## Option 3: Koyeb.com (FREE tier, NO Git needed)
 
-### Fix 1 — Broadcast no longer shows error after success
-- Edits progress message (without reply_markup to avoid Telegram error)
-- Sends a separate message with admin keyboard
-- Per-user errors caught without crashing
+1. Go to https://app.koyeb.com → Sign up free
+2. **Create App** → **"Archive"** (ZIP upload)
+3. Upload the zip file
+4. Build command: `pip install -r requirements.txt`
+5. Run command: `python bot.py`
+6. Add environment variables:
+   - `BOT_TOKEN`
+   - `ADMIN_CHAT_ID`
+7. Deploy!
 
-### Fix 2 — FCN strictly requires exactly 16 digits
-- Rejects anything not exactly 16 digits
-- Strips spaces/dashes so formatted input still works
+---
 
-### Fix 3 — Smarter background removal (no more cut heads)
-- Uses u2net_human_seg model
-- Detects white/dark/mixed backgrounds and uses optimal settings
-- Adds padding before processing to prevent edge clipping
-- Alpha edge smoothing after removal
+## How to find your ADMIN_CHAT_ID
 
-### Fix 4 — Channel join gate (t.me/dhtechs)
-- Users must join before using any feature
-- "I've Joined" button verifies in real time
-- Admins bypass automatically
+1. Open Telegram and message @userinfobot
+2. It will reply with your numeric ID (e.g. 123456789)
+3. Use that number as ADMIN_CHAT_ID
+
+---
+
+## Changes in v3
+
+- Fix 1: Broadcast works without error after sending
+- Fix 2: FCN requires exactly 16 digits only
+- Fix 3: Background removal no longer cuts heads
+- Fix 4: Users must join t.me/dhtechs before using bot

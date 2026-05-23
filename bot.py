@@ -584,7 +584,20 @@ async def recv_otp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         api_data = await loop.run_in_executor(None, _api_validate_otp, otp, unique_id, token)
         api_data["uniqueId"] = unique_id
-        png_bytes = await loop.run_in_executor(None, merge_to_template, api_data, unique_id)
+
+        # Generate ID card with timeout
+        try:
+            png_bytes = await asyncio.wait_for(
+                loop.run_in_executor(None, merge_to_template, api_data, unique_id),
+                timeout=120
+            )
+        except asyncio.TimeoutError:
+            await msg.edit_text(
+                "❌ <b>ID card generation timed out.</b>\n\n"
+                "The server took too long. Please try again.",
+                parse_mode=ParseMode.HTML
+            )
+            return ConversationHandler.END
 
         # Deduct trial or wallet
         deduct_type, remaining = await loop.run_in_executor(None, _db_deduct, update.effective_user.id)
@@ -611,21 +624,28 @@ async def recv_otp(update: Update, context: ContextTypes.DEFAULT_TYPE):
             parse_mode=ParseMode.HTML
         )
 
-        user = await loop.run_in_executor(None, _db_get_user, update.effective_user.id)
         kb = admin_menu() if is_admin(update) else user_menu()
         await update.message.reply_text("What would you like to do next?", reply_markup=kb)
         return ConversationHandler.END
 
     except requests.HTTPError as e:
         code = e.response.status_code
+        body = e.response.text[:200]
         if code in (401, 403):
             await msg.edit_text("❌ OTP expired or invalid. Please start over with /start.")
         else:
-            await msg.edit_text(f"❌ Validation failed (HTTP {code}). Check OTP and try again.")
+            await msg.edit_text(
+                f"❌ <b>API Error {code}</b>\n\n{body}",
+                parse_mode=ParseMode.HTML
+            )
         return ConversationHandler.END
     except Exception as e:
         log.exception("OTP validation / ID generation error")
-        await msg.edit_text(f"❌ Error generating ID: {str(e)[:300]}\n\nPlease try again.")
+        err_text = str(e)
+        await msg.edit_text(
+            f"❌ <b>Error generating ID:</b>\n\n<code>{err_text[:500]}</code>\n\nPlease try again or contact @{ADMIN_USERNAME}.",
+            parse_mode=ParseMode.HTML
+        )
         return ConversationHandler.END
 
 # ─────────────────────────────────────────────────────────────────────────────
