@@ -1,3 +1,4 @@
+
 # -*- coding: utf-8 -*-
 import os
 import io
@@ -17,23 +18,19 @@ from barcode.writer import ImageWriter
 import numpy as np
 
 # ── BACKGROUND REMOVAL (lightweight — uses "silueta" ~44 MB model) ────────────
-# silueta is purpose-built for human portraits and is well under the 512 MB
-# Render free-tier memory limit.  Falls back gracefully if unavailable.
+# silueta is purpose-built for human portraits, well under Render 512 MB limit.
+# Falls back gracefully if unavailable.
 try:
     from rembg import remove as _rembg_remove, new_session as _rembg_new_session
     _REMBG_AVAILABLE = True
-    # "silueta" = ~44 MB — lightweight human-segmentation model, great for portraits
     try:
         _SESSION = _rembg_new_session("silueta")
     except Exception:
-        # ultimate fallback: let rembg pick its default (still works)
         _SESSION = None
 except Exception:
     _REMBG_AVAILABLE = False
     _SESSION = None
 
-
-# ── BACKGROUND-DETECTION HELPERS ─────────────────────────────────────────────
 
 def _has_white_bg(img: Image.Image, threshold=230, ratio=0.22) -> bool:
     arr = np.array(img.convert("RGB"))
@@ -76,14 +73,12 @@ def _clean_dark_residue(img_rgba: Image.Image, thresh: int = 35) -> Image.Image:
 def remove(img: Image.Image) -> Image.Image:
     """
     Smart background removal for human portraits.
-    Uses the lightweight 'silueta' model (~44 MB) — safe for Render free tier.
-    Produces natural-looking results: no harsh cuts, smooth edges.
-    Falls back gracefully if rembg is unavailable.
+    Uses lightweight 'silueta' model (~44 MB).
+    Produces natural photo look — smooth edges, no harsh body cuts.
     """
     if not _REMBG_AVAILABLE:
         return img.convert("RGBA")
 
-    # Mild enhancement — sharpness helps the model find body edges cleanly
     rgb = img.convert("RGB")
     rgb = ImageEnhance.Sharpness(rgb).enhance(1.5)
     rgb = ImageEnhance.Contrast(rgb).enhance(1.05)
@@ -91,16 +86,14 @@ def remove(img: Image.Image) -> Image.Image:
     white_bg = _has_white_bg(rgb)
     dark_bg  = _has_dark_bg(rgb)
 
-    # Add white padding so the model doesn't clip shoulders/head at photo edges
     PAD = 60
     padded = Image.new("RGB", (rgb.width + PAD * 2, rgb.height + PAD * 2), (255, 255, 255))
     padded.paste(rgb, (PAD, PAD))
 
-    session = _SESSION  # pre-loaded silueta session
+    session = _SESSION
 
     try:
         if white_bg:
-            # White background: use alpha matting for clean hair/edge separation
             result = _rembg_remove(
                 padded, session=session,
                 alpha_matting=True,
@@ -109,7 +102,6 @@ def remove(img: Image.Image) -> Image.Image:
                 alpha_matting_erode_size=8,
             )
         elif dark_bg:
-            # Dark background: lower thresholds, then clean up dark residue
             result = _rembg_remove(
                 padded, session=session,
                 alpha_matting=True,
@@ -119,7 +111,6 @@ def remove(img: Image.Image) -> Image.Image:
             )
             result = _clean_dark_residue(result, thresh=35)
         else:
-            # Mixed/coloured background: balanced settings
             result = _rembg_remove(
                 padded, session=session,
                 alpha_matting=True,
@@ -128,15 +119,12 @@ def remove(img: Image.Image) -> Image.Image:
                 alpha_matting_erode_size=6,
             )
     except Exception:
-        # Alpha matting failed — try plain removal (still decent quality)
         try:
             result = _rembg_remove(padded, session=session)
         except Exception:
             return img.convert("RGBA")
 
-    # Crop out the padding we added
     result = result.crop((PAD, PAD, result.width - PAD, result.height - PAD))
-    # One-pixel Gaussian blur on the alpha channel softens any jagged edges
     result = _smooth_alpha(result, radius=1)
     return result.convert("RGBA")
 
@@ -151,16 +139,20 @@ HEADERS  = {
     "Referer":      PORTAL + "/"
 }
 
-SHIFT_X = -97
-SHIFT_Y = -58
 DPI = 300
 
-PHOTO_LARGE_POS = (50, 220 + SHIFT_Y)
-PHOTO_SMALL_POS = (945 + SHIFT_X, 540 + SHIFT_Y)
-BARCODE_POS     = (582 + SHIFT_X, 555 + SHIFT_Y)
-FIN_POS         = (1270 + SHIFT_X, 562 + SHIFT_Y)
-QR_BACK_POS     = (1728 + SHIFT_X, 115 + SHIFT_Y)
-SN_POS          = (2105 + SHIFT_X, 640 + SHIFT_Y)
+# ── TEMPLATE LAYOUT POSITIONS (matched to sample ID card exactly) ─────────────
+# Template size: 2191 x 667 px  (front = x:0-1095, back = x:1096-2191)
+PHOTO_LARGE_POS = (49,  75)    # large photo: 351 x 591 px
+PHOTO_LARGE_W   = 351
+PHOTO_LARGE_H   = 591
+PHOTO_SMALL_POS = (848, 384)   # small photo: 122 x 222 px
+PHOTO_SMALL_W   = 122
+PHOTO_SMALL_H   = 222
+BARCODE_POS     = (485, 497)   # barcode composite (350 x 98): text+stripes
+FIN_POS         = (1180, 535)  # FIN label image (372 x 57) — back side
+QR_BACK_POS     = (1631, 57)   # QR code (487 x 487) — back side
+SN_POS          = (2010, 586)  # SN text — back side
 
 LINE_SPACING_FRONT = 40
 LINE_SPACING_BACK  = 35
@@ -168,11 +160,20 @@ ORANGE_RED = (100, 50, 0)
 BLACK      = (0, 0, 0)
 YELLOW     = (242, 205, 45)
 
-GREG_TOP    = 190 + SHIFT_Y
-GREG_BOTTOM = 330 + SHIFT_Y
-ETH_TOP     = 466 + SHIFT_Y
-ETH_BOTTOM  = 590 + SHIFT_Y
-DATE_X      = 115 + SHIFT_X
+# Rotated date columns on left edge of front card
+GREG_TOP    = 132
+GREG_BOTTOM = 272
+ETH_TOP     = 408
+ETH_BOTTOM  = 532
+DATE_X      = 18
+
+# Text positions on front card
+TEXT_START_X = 417
+TEXT_START_Y = 112
+
+# Text positions on back card
+BACK_TEXT_X = 1193
+BACK_TEXT_Y = 57
 
 TEMPLATE_PATH = "static/template/id_template.png"
 UPLOAD_DIR    = "static/uploads"
@@ -185,7 +186,7 @@ session = requests.Session()
 # ── RECAPTCHA SITE KEY CACHE ──────────────────────────────────────────────────
 _rc_key_cache = {"key": "", "ts": 0}
 _RC_KEY_LOCK  = threading.Lock()
-_RC_KEY_TTL   = 86400   # re-fetch once per day
+_RC_KEY_TTL   = 86400
 
 _BROWSER_HEADERS = {
     "User-Agent":                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -223,15 +224,11 @@ def _scrape_site_key_from_js(portal_html: str, js_base: str) -> str:
             if r.status_code == 200:
                 m = KEY_RE.search(r.text)
                 if m:
-                    print(f"[rc_key] Found in bundle {path}: {m.group(1)[:20]}…")
                     return m.group(1)
         except Exception:
             pass
     m = KEY_RE.search(portal_html)
-    if m:
-        print(f"[rc_key] Found in HTML: {m.group(1)[:20]}…")
-        return m.group(1)
-    return ""
+    return m.group(1) if m else ""
 
 
 def _fetch_site_key_fresh() -> str:
@@ -249,11 +246,9 @@ def _fetch_site_key_fresh() -> str:
             page.goto(PORTAL, wait_until="networkidle", timeout=30000)
             browser.close()
             if keys_found:
-                key = keys_found[0]
-                print(f"[rc_key] Playwright found: {key[:20]}…")
-                return key
+                return keys_found[0]
     except ImportError:
-        print("[rc_key] Playwright not installed, skipping strategy 1")
+        pass
     except Exception as e:
         print(f"[rc_key] Playwright failed: {e}")
 
@@ -266,9 +261,6 @@ def _fetch_site_key_fresh() -> str:
             key = _scrape_site_key_from_js(r.text, js_base)
             if key:
                 return key
-            print("[rc_key] Portal HTML fetched but key not found in bundles")
-        else:
-            print(f"[rc_key] Portal returned {r.status_code} — WAF blocked")
     except Exception as e:
         print(f"[rc_key] HTML scrape failed: {e}")
 
@@ -280,12 +272,9 @@ def _fetch_site_key_fresh() -> str:
             if r.status_code == 200:
                 m = KEY_RE.search(r.text)
                 if m:
-                    print(f"[rc_key] Found via CDN path {path}: {m.group(1)[:20]}…")
                     return m.group(1)
         except Exception:
             pass
-
-    print("[rc_key] All strategies failed — returning empty key")
     return ""
 
 
@@ -293,14 +282,10 @@ def get_recaptcha_site_key() -> str:
     with _RC_KEY_LOCK:
         if _rc_key_cache["key"] and (time.time() - _rc_key_cache["ts"]) < _RC_KEY_TTL:
             return _rc_key_cache["key"]
-        print("[rc_key] Refreshing reCAPTCHA site key…")
         key = _fetch_site_key_fresh()
         if key:
             _rc_key_cache["key"] = key
             _rc_key_cache["ts"]  = time.time()
-            print(f"[rc_key] Site key cached: {key[:20]}…")
-        else:
-            print("[rc_key] WARNING: could not obtain site key")
         return _rc_key_cache["key"]
 
 
@@ -310,30 +295,19 @@ threading.Thread(target=get_recaptcha_site_key, daemon=True).start()
 # ── API CALLS ─────────────────────────────────────────────────────────────────
 
 def api_verify(id_number: str, captcha_value: str) -> str:
-    """Step 1 – send OTP; returns bearer token."""
     r = session.post(
         f"{BASE_URL}/verify",
-        json={
-            "idNumber":           id_number,
-            "verificationMethod": "FCN",
-            "captchaValue":       captcha_value,
-        },
-        headers=HEADERS,
-        timeout=90,
+        json={"idNumber": id_number, "verificationMethod": "FCN", "captchaValue": captcha_value},
+        headers=HEADERS, timeout=90,
     )
     r.raise_for_status()
     return r.json().get("token", "")
 
 
 def api_validate_otp(otp: str, unique_id: str, token: str) -> dict:
-    """Step 2 – validate OTP; returns full identity data."""
     r = session.post(
         f"{BASE_URL}/validateOtp",
-        json={
-            "otp":                otp,
-            "uniqueId":           unique_id,
-            "verificationMethod": "FCN",
-        },
+        json={"otp": otp, "uniqueId": unique_id, "verificationMethod": "FCN"},
         headers={**HEADERS, "Authorization": f"Bearer {token}"},
         timeout=90,
     )
@@ -342,20 +316,6 @@ def api_validate_otp(otp: str, unique_id: str, token: str) -> dict:
 
 
 # ── HELPERS ───────────────────────────────────────────────────────────────────
-
-def format_date(date_str: str) -> str:
-    try:
-        parts = date_str.replace("-", "/").split("/")
-        if len(parts) == 3:
-            y, m, d = parts
-            months = ["Jan","Feb","Mar","Apr","May","Jun",
-                      "Jul","Aug","Sep","Oct","Nov","Dec"]
-            mon = months[int(m) - 1] if 1 <= int(m) <= 12 else m
-            return f"{d}/{mon}/{y}"
-    except Exception:
-        pass
-    return date_str
-
 
 def decode_photo_b64(photo_b64: str):
     try:
@@ -380,6 +340,25 @@ def _encode_photo_webp(photo_b64: str) -> str:
         return base64.urlsafe_b64encode(buf.read()).decode().rstrip("=")
     except Exception:
         return ""
+
+
+def gregorian_to_ethiopian(year: int, month: int, day: int) -> tuple:
+    JDN_EPOCH_OFFSET_AMETE_MIHRET = 1723855
+    def _jdn(y, m, d):
+        a  = (14 - m) // 12
+        y2 = y + 4800 - a
+        m2 = m + 12 * a - 3
+        return d + (153*m2+2)//5 + 365*y2 + y2//4 - y2//100 + y2//400 - 32045
+    jdn       = _jdn(year, month, day)
+    r         = jdn - JDN_EPOCH_OFFSET_AMETE_MIHRET
+    eth_year  = 4 * (r // 1461)
+    r        %= 1461
+    if r > 365:
+        eth_year += (r - 1) // 365
+        r         = (r - 1) % 365
+    eth_month = r // 30 + 1
+    eth_day   = r % 30 + 1
+    return eth_year, eth_month, eth_day
 
 
 def format_dob_dual(dob_str: str) -> str:
@@ -478,6 +457,10 @@ def generate_qr_bytes(data: dict) -> bytes:
 
 
 def create_barcode_img(fan: str) -> Image.Image:
+    """
+    Creates a 350x98 composite: top 40px = FAN number text, bottom 58px = barcode stripes.
+    Matches the sample ID card layout exactly.
+    """
     code128   = barcode.get("code128", fan, writer=ImageWriter())
     raw_bytes = io.BytesIO()
     code128.write(
@@ -492,9 +475,12 @@ def create_barcode_img(fan: str) -> Image.Image:
     draw  = ImageDraw.Draw(final)
     draw.rectangle([(0, 0), (350, 40)], fill="white")
     try:
-        font = ImageFont.truetype("arial.ttf", 34)
+        font = ImageFont.truetype("Arial.ttf", 34)
     except Exception:
-        font = ImageFont.load_default()
+        try:
+            font = ImageFont.truetype("arial.ttf", 34)
+        except Exception:
+            font = ImageFont.load_default()
     bbox = draw.textbbox((0, 0), fan, font=font)
     w    = bbox[2] - bbox[0]
     h    = bbox[3] - bbox[1]
@@ -504,6 +490,10 @@ def create_barcode_img(fan: str) -> Image.Image:
 
 
 def create_fin_img(fin_digits: str) -> Image.Image:
+    """
+    Creates the FIN label: 'ፋይዳ / ልዩ ቁጥር | FIN XXXX XXXX XXXX'
+    Size: 372 x 57 px — matches back side of sample ID card.
+    """
     fin_formatted = " ".join(
         [fin_digits[i:i+4] for i in range(0, min(12, len(fin_digits)), 4)]
     )
@@ -511,9 +501,15 @@ def create_fin_img(fin_digits: str) -> Image.Image:
     draw = ImageDraw.Draw(img)
     try:
         font_label = ImageFont.truetype("NotoSansEthiopic-Regular.ttf", 24)
-        font_value = ImageFont.truetype("arial.ttf", 28)
     except Exception:
-        font_label = font_value = ImageFont.load_default()
+        font_label = ImageFont.load_default()
+    try:
+        font_value = ImageFont.truetype("Arial.ttf", 28)
+    except Exception:
+        try:
+            font_value = ImageFont.truetype("arial.ttf", 28)
+        except Exception:
+            font_value = ImageFont.load_default()
     draw.text((5,  2), "ፋይዳ",     fill=BLACK, font=font_label)
     draw.text((5, 25), "ልዩ ቁጥር", fill=BLACK, font=font_label)
     draw.line([(100, 2), (100, 48)], fill=BLACK, width=5)
@@ -544,25 +540,6 @@ def draw_rotated_date(base_img, text, x, y_top, y_bottom, font):
     new_width = max(1, int(rotated.width * ratio))
     rotated   = rotated.resize((new_width, y_bottom - y_top), Image.LANCZOS)
     base_img.paste(rotated, (x, y_top), rotated)
-
-
-def gregorian_to_ethiopian(year: int, month: int, day: int) -> tuple:
-    JDN_EPOCH_OFFSET_AMETE_MIHRET = 1723855  # corrected offset
-    def _jdn(y, m, d):
-        a  = (14 - m) // 12
-        y2 = y + 4800 - a
-        m2 = m + 12 * a - 3
-        return d + (153*m2+2)//5 + 365*y2 + y2//4 - y2//100 + y2//400 - 32045
-    jdn       = _jdn(year, month, day)
-    r         = jdn - JDN_EPOCH_OFFSET_AMETE_MIHRET
-    eth_year  = 4 * (r // 1461)
-    r        %= 1461
-    if r > 365:
-        eth_year += (r - 1) // 365
-        r         = (r - 1) % 365
-    eth_month = r // 30 + 1
-    eth_day   = r % 30 + 1
-    return eth_year, eth_month, eth_day
 
 
 def merge_to_template(api_data: dict, unique_id: str) -> bytes:
@@ -600,13 +577,24 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
         except Exception:
             return ImageFont.load_default()
 
+    # Try Arial first (better Latin rendering), fallback to Noto
+    def _font2(primary, fallback, size):
+        try:
+            return ImageFont.truetype(primary, size)
+        except Exception:
+            try:
+                return ImageFont.truetype(fallback, size)
+            except Exception:
+                return ImageFont.load_default()
+
     font_label        = _font("NotoSansEthiopic-Regular.ttf", 28)
     font_value        = _font("NotoSansEthiopic-Regular.ttf", 32)
     font_value_yellow = _font("NotoSansEthiopic-Regular.ttf", 24)
-    font_date         = _font("arial.ttf", 24)
-    font_sn           = _font("arial.ttf", 18)
+    font_date         = _font2("Arial.ttf", "arial.ttf", 24)
+    font_sn           = _font2("Arial.ttf", "arial.ttf", 18)
 
-    x, y = 417, 112
+    # ── FRONT: text fields ────────────────────────────────────────────────────
+    x, y = TEXT_START_X, TEXT_START_Y
     draw.text((x, y), "ሙሉ ስም | Full Name", fill=ORANGE_RED, font=font_value_yellow)
     y += LINE_SPACING_FRONT
     draw_strong_text(draw, (x, y), full_name_amh, font_value, BLACK)
@@ -616,8 +604,7 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
 
     draw.text((x, y), "የትውልድ ቀን | Date of Birth", fill=ORANGE_RED, font=font_value_yellow)
     y += LINE_SPACING_FRONT
-    dob_formatted = format_dob_dual(dob)
-    draw_strong_text(draw, (x, y), dob_formatted, font_value, BLACK)
+    draw_strong_text(draw, (x, y), format_dob_dual(dob), font_value, BLACK)
     y += LINE_SPACING_FRONT
 
     draw.text((x, y), "ጾታ | Sex", fill=ORANGE_RED, font=font_value_yellow)
@@ -641,6 +628,7 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
         expiry = "2030/12/31"
     draw_strong_text(draw, (x, y), expiry, font_value, BLACK)
 
+    # ── FRONT: rotated dates on left edge ────────────────────────────────────
     today = datetime.today()
     draw_rotated_date(template, today.strftime("%Y/%m/%d"),
                       DATE_X, GREG_TOP, GREG_BOTTOM, font_date)
@@ -648,7 +636,8 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
     draw_rotated_date(template, f"{ey}/{em}/{ed}",
                       DATE_X, ETH_TOP, ETH_BOTTOM, font_date)
 
-    x_b, y_b = 1193, 57
+    # ── BACK: text fields ─────────────────────────────────────────────────────
+    x_b, y_b = BACK_TEXT_X, BACK_TEXT_Y
     draw.text((x_b, y_b), "ስልክ | Phone Number", fill=ORANGE_RED, font=font_value_yellow)
     y_b += LINE_SPACING_BACK
     draw_strong_text(draw, (x_b, y_b), phone, font_value, BLACK)
@@ -669,18 +658,22 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
             draw_strong_text(draw, (x_b, y_b), line, font_value, BLACK)
             y_b += LINE_SPACING_BACK
 
+    # ── PHOTO ─────────────────────────────────────────────────────────────────
     if photo_b64:
         photo_img = decode_photo_b64(photo_b64)
         if photo_img:
             try:
                 photo_no_bg = remove(photo_img).convert("RGBA")
             except Exception:
-                photo_no_bg = photo_img
-            photo_large = photo_no_bg.resize((350, 400), Image.LANCZOS)
-            photo_small = photo_no_bg.resize((124, 124), Image.LANCZOS)
+                photo_no_bg = photo_img.convert("RGBA")
+            # Large photo: exact size to fill the front card photo area
+            photo_large = photo_no_bg.resize((PHOTO_LARGE_W, PHOTO_LARGE_H), Image.LANCZOS)
+            # Small photo: portrait proportions matching sample
+            photo_small = photo_no_bg.resize((PHOTO_SMALL_W, PHOTO_SMALL_H), Image.LANCZOS)
             template.paste(photo_large, PHOTO_LARGE_POS, photo_large)
             template.paste(photo_small, PHOTO_SMALL_POS, photo_small)
 
+    # ── BARCODE (FAN number + stripes) ────────────────────────────────────────
     if fan:
         try:
             bc_img = create_barcode_img(fan)
@@ -688,15 +681,18 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
         except Exception as e:
             print(f"[warn] barcode: {e}")
 
+    # ── FIN image ─────────────────────────────────────────────────────────────
     fin_img = create_fin_img(fin_digits)
     template.paste(fin_img, FIN_POS, fin_img)
 
+    # ── QR code ───────────────────────────────────────────────────────────────
     qr_bytes = generate_qr_bytes(api_data)
     qr_img   = Image.open(io.BytesIO(qr_bytes)).convert("RGBA")
     alpha    = Image.new("L", qr_img.size, 255)
     qr_img.putalpha(alpha)
     template.paste(qr_img, QR_BACK_POS, qr_img)
 
+    # ── SN number ─────────────────────────────────────────────────────────────
     sn = fan[-12:] if len(fan) >= 12 else fan
     draw.text(SN_POS, sn, fill=BLACK, font=font_sn)
 
@@ -833,3 +829,23 @@ def route_download_photo():
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
