@@ -9,127 +9,12 @@ import qrcode
 import barcode
 import requests
 import json
-from collections import deque
 from datetime import datetime
 from flask import Flask, request, jsonify, send_file, render_template_string, Response
 from flask_cors import CORS
-from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageFilter
+from PIL import Image, ImageDraw, ImageFont
 from barcode.writer import ImageWriter
-import numpy as np
-
-
-# ── BACKGROUND REMOVAL (pure PIL/numpy — no ML, no heavy deps) ───────────────
-
-def _has_white_bg(img: Image.Image, threshold=230, ratio=0.22) -> bool:
-    arr = np.array(img.convert("RGB"))
-    h, w = arr.shape[:2]
-    m = max(15, int(min(h, w) * 0.10))
-    corners = [arr[:m, :m], arr[:m, -m:], arr[-m:, :m], arr[-m:, -m:]]
-    light = total = 0
-    for c in corners:
-        light += int(np.sum(np.all(c > threshold, axis=2)))
-        total += c.shape[0] * c.shape[1]
-    return (light / total) >= ratio
-
-
-def _has_dark_bg(img: Image.Image, threshold=55, ratio=0.25) -> bool:
-    arr = np.array(img.convert("RGB"))
-    h, w = arr.shape[:2]
-    m = max(15, int(min(h, w) * 0.10))
-    corners = [arr[:m, :m], arr[:m, -m:], arr[-m:, :m], arr[-m:, -m:]]
-    dark = total = 0
-    for c in corners:
-        dark  += int(np.sum(np.all(c < threshold, axis=2)))
-        total += c.shape[0] * c.shape[1]
-    return (dark / total) >= ratio
-
-
-def _color_distance(pixel: np.ndarray, ref: np.ndarray) -> float:
-    return float(np.sqrt(np.sum((pixel.astype(float) - ref.astype(float)) ** 2)))
-
-
-def _flood_fill_alpha(arr: np.ndarray, seed_color: np.ndarray,
-                      tolerance: float, feather: int = 4) -> np.ndarray:
-    """
-    BFS flood-fill from all four edges. Pixels within `tolerance` of
-    seed_color are marked transparent. Alpha mask is feathered for
-    natural-looking edges.
-    """
-    h, w = arr.shape[:2]
-    mask = np.zeros((h, w), dtype=np.uint8)
-    visited = np.zeros((h, w), dtype=bool)
-    queue: deque = deque()
-
-    # Seed from all four edges
-    for x in range(w):
-        for y in [0, h - 1]:
-            if not visited[y, x]:
-                visited[y, x] = True
-                if _color_distance(arr[y, x, :3], seed_color) <= tolerance:
-                    queue.append((y, x))
-                    mask[y, x] = 255
-    for y in range(h):
-        for x in [0, w - 1]:
-            if not visited[y, x]:
-                visited[y, x] = True
-                if _color_distance(arr[y, x, :3], seed_color) <= tolerance:
-                    queue.append((y, x))
-                    mask[y, x] = 255
-
-    # BFS inward
-    while queue:
-        y, x = queue.popleft()
-        for dy, dx in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-            ny, nx = y + dy, x + dx
-            if 0 <= ny < h and 0 <= nx < w and not visited[ny, nx]:
-                visited[ny, nx] = True
-                if _color_distance(arr[ny, nx, :3], seed_color) <= tolerance:
-                    mask[ny, nx] = 255
-                    queue.append((ny, nx))
-
-    # Feather the boundary
-    if feather > 0:
-        m_img = Image.fromarray(mask)
-        m_blur = m_img.filter(ImageFilter.GaussianBlur(radius=feather))
-        mask = np.array(m_blur)
-
-    rgba = np.dstack([arr[:, :, :3], 255 - mask])
-    return rgba.astype(np.uint8)
-
-
-def remove(img: Image.Image) -> Image.Image:
-    """
-    Lightweight background removal — pure PIL/numpy, zero ML dependencies.
-    Works well for passport-style photos with uniform/near-uniform backgrounds.
-    Detects bg color from corners, BFS flood-fills from edges, feathers alpha.
-    Memory usage: ~20-50 MB peak per image (vs ~400 MB for rembg+silueta).
-    """
-    rgb = img.convert("RGB")
-    arr = np.array(rgb)
-    h, w = arr.shape[:2]
-
-    # Sample corners to find dominant background color
-    m = max(10, int(min(h, w) * 0.08))
-    corners_px = [
-        arr[:m, :m].reshape(-1, 3),
-        arr[:m, -m:].reshape(-1, 3),
-        arr[-m:, :m].reshape(-1, 3),
-        arr[-m:, -m:].reshape(-1, 3),
-    ]
-    all_px = np.concatenate(corners_px, axis=0).astype(float)
-    seed_color = np.median(all_px, axis=0)
-
-    # Adapt tolerance based on background type
-    if _has_white_bg(rgb):
-        tolerance = 30.0
-    elif _has_dark_bg(rgb):
-        tolerance = 40.0
-    else:
-        tolerance = 50.0
-
-    rgba_arr = _flood_fill_alpha(arr, seed_color, tolerance, feather=4)
-    return Image.fromarray(rgba_arr, "RGBA")
-
+from rembg import remove, new_session as rembg_new_session
 
 # ── CONFIG ────────────────────────────────────────────────────────────────────
 BASE_URL = "https://api-resident.fayda.et"
@@ -141,20 +26,16 @@ HEADERS  = {
     "Referer":      PORTAL + "/"
 }
 
+SHIFT_X = -97
+SHIFT_Y = -58
 DPI = 300
 
-# ── TEMPLATE LAYOUT POSITIONS (matched to sample ID card exactly) ─────────────
-# Template size: 2191 x 667 px  (front = x:0-1095, back = x:1096-2191)
-PHOTO_LARGE_POS = (49,  75)    # large photo: 351 x 591 px
-PHOTO_LARGE_W   = 351
-PHOTO_LARGE_H   = 591
-PHOTO_SMALL_POS = (848, 384)   # small photo: 122 x 222 px
-PHOTO_SMALL_W   = 122
-PHOTO_SMALL_H   = 222
-BARCODE_POS     = (485, 497)   # barcode composite (350 x 98): text+stripes
-FIN_POS         = (1180, 535)  # FIN label image (372 x 57) — back side
-QR_BACK_POS     = (1631, 57)   # QR code (487 x 487) — back side
-SN_POS          = (2010, 586)  # SN text — back side
+PHOTO_LARGE_POS = (50, 220 + SHIFT_Y)
+PHOTO_SMALL_POS = (945 + SHIFT_X, 540 + SHIFT_Y)
+BARCODE_POS     = (582 + SHIFT_X, 555 + SHIFT_Y)
+FIN_POS         = (1270 + SHIFT_X, 562 + SHIFT_Y)
+QR_BACK_POS     = (1728 + SHIFT_X, 115 + SHIFT_Y)
+SN_POS          = (2105 + SHIFT_X, 640 + SHIFT_Y)
 
 LINE_SPACING_FRONT = 40
 LINE_SPACING_BACK  = 35
@@ -162,34 +43,98 @@ ORANGE_RED = (100, 50, 0)
 BLACK      = (0, 0, 0)
 YELLOW     = (242, 205, 45)
 
-# Rotated date columns on left edge of front card
-GREG_TOP    = 132
-GREG_BOTTOM = 272
-ETH_TOP     = 408
-ETH_BOTTOM  = 532
-DATE_X      = 18
-
-# Text positions on front card
-TEXT_START_X = 417
-TEXT_START_Y = 112
-
-# Text positions on back card
-BACK_TEXT_X = 1193
-BACK_TEXT_Y = 57
+GREG_TOP    = 190 + SHIFT_Y
+GREG_BOTTOM = 330 + SHIFT_Y
+ETH_TOP     = 466 + SHIFT_Y
+ETH_BOTTOM  = 590 + SHIFT_Y
+DATE_X      = 115 + SHIFT_X
 
 TEMPLATE_PATH = "static/template/id_template.png"
 UPLOAD_DIR    = "static/uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+# ── BACKGROUND REMOVAL (memory-efficient) ─────────────────────────────────────
+# The rembg session is created once and reused — avoids reloading the ~170 MB
+# ONNX model on every call.  We use "u2netp" (the small/fast variant) instead
+# of the default "u2net" to cut RAM usage by ~4×.  alpha_matting=True keeps
+# fine edges (hair, hijab borders) intact instead of cropping them.
+
+_rembg_session = None
+_rembg_lock    = threading.Lock()
+
+
+def _get_rembg_session():
+    """Return the shared rembg session, creating it on first call."""
+    global _rembg_session
+    if _rembg_session is None:
+        with _rembg_lock:
+            if _rembg_session is None:
+                # u2netp is ~4× smaller than u2net and fits in low-memory envs
+                _rembg_session = rembg_new_session("u2netp")
+    return _rembg_session
+
+
+def remove_bg(img: Image.Image) -> Image.Image:
+    """
+    Remove the background from *img* in a memory-efficient way:
+    1. Downscale to at most 1024 px on the long side before inference
+       (saves ~50–70 % peak RAM while keeping quality acceptable for ID cards).
+    2. Run rembg with alpha_matting=True so fine edges (hair, scarves) are
+       kept instead of being clipped.
+    3. Upscale the resulting RGBA mask back to the original size.
+    """
+    orig_size = img.size                         # (w, h)
+    MAX_SIDE  = 1024
+
+    # --- downscale for inference ---
+    long_side = max(orig_size)
+    if long_side > MAX_SIDE:
+        scale     = MAX_SIDE / long_side
+        infer_w   = max(1, int(orig_size[0] * scale))
+        infer_h   = max(1, int(orig_size[1] * scale))
+        infer_img = img.resize((infer_w, infer_h), Image.LANCZOS)
+    else:
+        infer_img = img
+
+    session = _get_rembg_session()
+
+    try:
+        result = remove(
+            infer_img,
+            session=session,
+            alpha_matting=True,              # preserves hair / scarf edges
+            alpha_matting_foreground_threshold=240,
+            alpha_matting_background_threshold=10,
+            alpha_matting_erode_size=10,
+        )
+    except Exception:
+        # alpha_matting can fail on some builds — fall back to plain removal
+        result = remove(infer_img, session=session)
+
+    result = result.convert("RGBA")
+
+    # --- upscale mask back to original size ---
+    if result.size != orig_size:
+        result = result.resize(orig_size, Image.LANCZOS)
+
+    return result
 
 app     = Flask(__name__)
 CORS(app)
 session = requests.Session()
 
 # ── RECAPTCHA SITE KEY CACHE ──────────────────────────────────────────────────
+# We auto-discover the real site key by fetching the Fayda portal JS bundle
+# through a Playwright headless browser (if available) or by scraping the
+# compiled JS files. The key is cached in memory and refreshed every 24 hours.
+#
+# This means: zero manual config, self-healing when Fayda rotates their key.
+
 _rc_key_cache = {"key": "", "ts": 0}
 _RC_KEY_LOCK  = threading.Lock()
-_RC_KEY_TTL   = 86400
+_RC_KEY_TTL   = 86400   # re-fetch once per day
 
+# Browser-like headers that pass Fayda's WAF
 _BROWSER_HEADERS = {
     "User-Agent":                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                                  "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -210,11 +155,21 @@ _BROWSER_HEADERS = {
 
 
 def _scrape_site_key_from_js(portal_html: str, js_base: str) -> str:
+    """
+    Given the portal HTML and base URL for assets, fetch every JS bundle
+    and search for a reCAPTCHA site key (6L...  40-char pattern).
+    Returns the key string or '' if not found.
+    """
+    # Find all JS bundle paths referenced in the HTML
     js_paths = re.findall(r'src=["\']([^"\']*\.js(?:\?[^"\']*)?)["\']', portal_html)
+    # Also look for lazy-loaded chunks in the HTML itself
     chunks   = re.findall(r'["\']([^"\']*chunk[^"\']*\.js)["\']', portal_html)
-    js_paths = list(dict.fromkeys(js_paths + chunks))
+    js_paths = list(dict.fromkeys(js_paths + chunks))  # dedupe, preserve order
+
+    # Pattern: reCAPTCHA site keys are always 6L + 38 alphanumeric/punct chars
     KEY_RE = re.compile(r'\b(6L[0-9A-Za-z_\-]{38})\b')
-    for path in js_paths[:30]:
+
+    for path in js_paths[:30]:   # cap at 30 bundles to be fast
         if path.startswith("http"):
             url = path
         elif path.startswith("/"):
@@ -226,90 +181,141 @@ def _scrape_site_key_from_js(portal_html: str, js_base: str) -> str:
             if r.status_code == 200:
                 m = KEY_RE.search(r.text)
                 if m:
+                    print(f"[rc_key] Found in bundle {path}: {m.group(1)[:20]}…")
                     return m.group(1)
         except Exception:
             pass
+
+    # Also search the HTML itself (some SPAs inline the key)
     m = KEY_RE.search(portal_html)
-    return m.group(1) if m else ""
+    if m:
+        print(f"[rc_key] Found in HTML: {m.group(1)[:20]}…")
+        return m.group(1)
+
+    return ""
 
 
 def _fetch_site_key_fresh() -> str:
+    """
+    Try multiple strategies to get the live reCAPTCHA site key:
+    1. Try Playwright headless (renders JS, most reliable)
+    2. Fetch portal HTML + JS bundles (works for many SPAs)
+    3. Try the Fayda API's own OPTIONS/preflight response headers
+    Returns the key or '' on complete failure.
+    """
+    # ── Strategy 1: Playwright (if installed) ─────────────────────────────
     try:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             page    = browser.new_page()
             keys_found = []
+
             def on_request(req):
                 m = re.search(r'[?&]k=(6L[0-9A-Za-z_\-]{38})', req.url)
                 if m:
                     keys_found.append(m.group(1))
+
             page.on("request", on_request)
             page.goto(PORTAL, wait_until="networkidle", timeout=30000)
             browser.close()
+
             if keys_found:
-                return keys_found[0]
+                key = keys_found[0]
+                print(f"[rc_key] Playwright found: {key[:20]}…")
+                return key
     except ImportError:
-        pass
+        print("[rc_key] Playwright not installed, skipping strategy 1")
     except Exception as e:
         print(f"[rc_key] Playwright failed: {e}")
 
+    # ── Strategy 2: Fetch HTML + JS bundles ───────────────────────────────
     try:
         r = session.get(PORTAL, headers=_BROWSER_HEADERS, timeout=20)
         if r.status_code == 200 and len(r.text) > 100:
             from urllib.parse import urlparse
-            parsed  = urlparse(PORTAL)
-            js_base = f"{parsed.scheme}://{parsed.netloc}"
+            parsed   = urlparse(PORTAL)
+            js_base  = f"{parsed.scheme}://{parsed.netloc}"
             key = _scrape_site_key_from_js(r.text, js_base)
             if key:
                 return key
+            print("[rc_key] Portal HTML fetched but key not found in bundles")
+        else:
+            print(f"[rc_key] Portal returned {r.status_code} — WAF blocked")
     except Exception as e:
         print(f"[rc_key] HTML scrape failed: {e}")
 
+    # ── Strategy 3: Check known CDN paths for the app bundle ──────────────
+    # Many React apps have predictable chunk names; try a few
     KEY_RE = re.compile(r'\b(6L[0-9A-Za-z_\-]{38})\b')
     for path in ["/static/js/main.chunk.js", "/static/js/2.chunk.js",
                  "/main.js", "/app.js", "/bundle.js", "/vendor.js"]:
         try:
-            r = session.get(PORTAL.rstrip("/") + path, headers=_BROWSER_HEADERS, timeout=10)
+            r = session.get(PORTAL.rstrip("/") + path,
+                            headers=_BROWSER_HEADERS, timeout=10)
             if r.status_code == 200:
                 m = KEY_RE.search(r.text)
                 if m:
+                    print(f"[rc_key] Found via CDN path {path}: {m.group(1)[:20]}…")
                     return m.group(1)
         except Exception:
             pass
+
+    print("[rc_key] All strategies failed — returning empty key")
     return ""
 
 
 def get_recaptcha_site_key() -> str:
+    """
+    Returns the cached reCAPTCHA site key, refreshing if stale (> 24 h).
+    Thread-safe.
+    """
     with _RC_KEY_LOCK:
         if _rc_key_cache["key"] and (time.time() - _rc_key_cache["ts"]) < _RC_KEY_TTL:
             return _rc_key_cache["key"]
+
+        print("[rc_key] Refreshing reCAPTCHA site key…")
         key = _fetch_site_key_fresh()
         if key:
             _rc_key_cache["key"] = key
             _rc_key_cache["ts"]  = time.time()
+            print(f"[rc_key] Site key cached: {key[:20]}…")
+        else:
+            print("[rc_key] WARNING: could not obtain site key")
         return _rc_key_cache["key"]
 
 
+# Kick off background key fetch at startup so the first request is fast
 threading.Thread(target=get_recaptcha_site_key, daemon=True).start()
 
 
 # ── API CALLS ─────────────────────────────────────────────────────────────────
 
 def api_verify(id_number: str, captcha_value: str) -> str:
+    """Step 1 – send OTP; returns bearer token."""
     r = session.post(
         f"{BASE_URL}/verify",
-        json={"idNumber": id_number, "verificationMethod": "FCN", "captchaValue": captcha_value},
-        headers=HEADERS, timeout=90,
+        json={
+            "idNumber":           id_number,
+            "verificationMethod": "FCN",
+            "captchaValue":       captcha_value,
+        },
+        headers=HEADERS,
+        timeout=90,
     )
     r.raise_for_status()
     return r.json().get("token", "")
 
 
 def api_validate_otp(otp: str, unique_id: str, token: str) -> dict:
+    """Step 2 – validate OTP; returns full identity data."""
     r = session.post(
         f"{BASE_URL}/validateOtp",
-        json={"otp": otp, "uniqueId": unique_id, "verificationMethod": "FCN"},
+        json={
+            "otp":                otp,
+            "uniqueId":           unique_id,
+            "verificationMethod": "FCN",
+        },
         headers={**HEADERS, "Authorization": f"Bearer {token}"},
         timeout=90,
     )
@@ -318,6 +324,20 @@ def api_validate_otp(otp: str, unique_id: str, token: str) -> dict:
 
 
 # ── HELPERS ───────────────────────────────────────────────────────────────────
+
+def format_date(date_str: str) -> str:
+    try:
+        parts = date_str.replace("-", "/").split("/")
+        if len(parts) == 3:
+            y, m, d = parts
+            months = ["Jan","Feb","Mar","Apr","May","Jun",
+                      "Jul","Aug","Sep","Oct","Nov","Dec"]
+            mon = months[int(m) - 1] if 1 <= int(m) <= 12 else m
+            return f"{d}/{mon}/{y}"
+    except Exception:
+        pass
+    return date_str
+
 
 def decode_photo_b64(photo_b64: str):
     try:
@@ -342,25 +362,6 @@ def _encode_photo_webp(photo_b64: str) -> str:
         return base64.urlsafe_b64encode(buf.read()).decode().rstrip("=")
     except Exception:
         return ""
-
-
-def gregorian_to_ethiopian(year: int, month: int, day: int) -> tuple:
-    JDN_EPOCH_OFFSET_AMETE_MIHRET = 1723855
-    def _jdn(y, m, d):
-        a  = (14 - m) // 12
-        y2 = y + 4800 - a
-        m2 = m + 12 * a - 3
-        return d + (153*m2+2)//5 + 365*y2 + y2//4 - y2//100 + y2//400 - 32045
-    jdn       = _jdn(year, month, day)
-    r         = jdn - JDN_EPOCH_OFFSET_AMETE_MIHRET
-    eth_year  = 4 * (r // 1461)
-    r        %= 1461
-    if r > 365:
-        eth_year += (r - 1) // 365
-        r         = (r - 1) % 365
-    eth_month = r // 30 + 1
-    eth_day   = r % 30 + 1
-    return eth_year, eth_month, eth_day
 
 
 def format_dob_dual(dob_str: str) -> str:
@@ -459,9 +460,6 @@ def generate_qr_bytes(data: dict) -> bytes:
 
 
 def create_barcode_img(fan: str) -> Image.Image:
-    """
-    Creates a 350x98 composite: top 40px = FAN number text, bottom 58px = barcode stripes.
-    """
     code128   = barcode.get("code128", fan, writer=ImageWriter())
     raw_bytes = io.BytesIO()
     code128.write(
@@ -476,12 +474,9 @@ def create_barcode_img(fan: str) -> Image.Image:
     draw  = ImageDraw.Draw(final)
     draw.rectangle([(0, 0), (350, 40)], fill="white")
     try:
-        font = ImageFont.truetype("Arial.ttf", 34)
+        font = ImageFont.truetype("arial.ttf", 34)
     except Exception:
-        try:
-            font = ImageFont.truetype("arial.ttf", 34)
-        except Exception:
-            font = ImageFont.load_default()
+        font = ImageFont.load_default()
     bbox = draw.textbbox((0, 0), fan, font=font)
     w    = bbox[2] - bbox[0]
     h    = bbox[3] - bbox[1]
@@ -491,10 +486,6 @@ def create_barcode_img(fan: str) -> Image.Image:
 
 
 def create_fin_img(fin_digits: str) -> Image.Image:
-    """
-    Creates the FIN label: 'ፋይዳ / ልዩ ቁጥር | FIN XXXX XXXX XXXX'
-    Size: 372 x 57 px — matches back side of sample ID card.
-    """
     fin_formatted = " ".join(
         [fin_digits[i:i+4] for i in range(0, min(12, len(fin_digits)), 4)]
     )
@@ -502,15 +493,9 @@ def create_fin_img(fin_digits: str) -> Image.Image:
     draw = ImageDraw.Draw(img)
     try:
         font_label = ImageFont.truetype("NotoSansEthiopic-Regular.ttf", 24)
+        font_value = ImageFont.truetype("arial.ttf", 28)
     except Exception:
-        font_label = ImageFont.load_default()
-    try:
-        font_value = ImageFont.truetype("Arial.ttf", 28)
-    except Exception:
-        try:
-            font_value = ImageFont.truetype("arial.ttf", 28)
-        except Exception:
-            font_value = ImageFont.load_default()
+        font_label = font_value = ImageFont.load_default()
     draw.text((5,  2), "ፋይዳ",     fill=BLACK, font=font_label)
     draw.text((5, 25), "ልዩ ቁጥር", fill=BLACK, font=font_label)
     draw.line([(100, 2), (100, 48)], fill=BLACK, width=5)
@@ -542,6 +527,24 @@ def draw_rotated_date(base_img, text, x, y_top, y_bottom, font):
     rotated   = rotated.resize((new_width, y_bottom - y_top), Image.LANCZOS)
     base_img.paste(rotated, (x, y_top), rotated)
 
+
+def gregorian_to_ethiopian(year: int, month: int, day: int) -> tuple:
+    JDN_EPOCH_OFFSET_AMETE_MIHRET = 1723855  # was 1723856, off by 1
+    def _jdn(y, m, d):
+        a  = (14 - m) // 12
+        y2 = y + 4800 - a
+        m2 = m + 12 * a - 3
+        return d + (153*m2+2)//5 + 365*y2 + y2//4 - y2//100 + y2//400 - 32045
+    jdn       = _jdn(year, month, day)
+    r         = jdn - JDN_EPOCH_OFFSET_AMETE_MIHRET
+    eth_year  = 4 * (r // 1461)
+    r        %= 1461
+    if r > 365:
+        eth_year += (r - 1) // 365
+        r         = (r - 1) % 365
+    eth_month = r // 30 + 1
+    eth_day   = r % 30 + 1
+    return eth_year, eth_month, eth_day
 
 def merge_to_template(api_data: dict, unique_id: str) -> bytes:
     full_name_eng   = api_data.get("fullName", {}).get("eng", "")
@@ -578,23 +581,13 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
         except Exception:
             return ImageFont.load_default()
 
-    def _font2(primary, fallback, size):
-        try:
-            return ImageFont.truetype(primary, size)
-        except Exception:
-            try:
-                return ImageFont.truetype(fallback, size)
-            except Exception:
-                return ImageFont.load_default()
-
     font_label        = _font("NotoSansEthiopic-Regular.ttf", 28)
     font_value        = _font("NotoSansEthiopic-Regular.ttf", 32)
     font_value_yellow = _font("NotoSansEthiopic-Regular.ttf", 24)
-    font_date         = _font2("Arial.ttf", "arial.ttf", 24)
-    font_sn           = _font2("Arial.ttf", "arial.ttf", 18)
+    font_date         = _font("arial.ttf", 24)
+    font_sn           = _font("arial.ttf", 18)
 
-    # ── FRONT: text fields ────────────────────────────────────────────────────
-    x, y = TEXT_START_X, TEXT_START_Y
+    x, y = 417, 112
     draw.text((x, y), "ሙሉ ስም | Full Name", fill=ORANGE_RED, font=font_value_yellow)
     y += LINE_SPACING_FRONT
     draw_strong_text(draw, (x, y), full_name_amh, font_value, BLACK)
@@ -604,7 +597,8 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
 
     draw.text((x, y), "የትውልድ ቀን | Date of Birth", fill=ORANGE_RED, font=font_value_yellow)
     y += LINE_SPACING_FRONT
-    draw_strong_text(draw, (x, y), format_dob_dual(dob), font_value, BLACK)
+    dob_formatted = format_dob_dual(dob)
+    draw_strong_text(draw, (x, y), dob_formatted, font_value, BLACK)
     y += LINE_SPACING_FRONT
 
     draw.text((x, y), "ጾታ | Sex", fill=ORANGE_RED, font=font_value_yellow)
@@ -628,7 +622,6 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
         expiry = "2030/12/31"
     draw_strong_text(draw, (x, y), expiry, font_value, BLACK)
 
-    # ── FRONT: rotated dates on left edge ────────────────────────────────────
     today = datetime.today()
     draw_rotated_date(template, today.strftime("%Y/%m/%d"),
                       DATE_X, GREG_TOP, GREG_BOTTOM, font_date)
@@ -636,8 +629,7 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
     draw_rotated_date(template, f"{ey}/{em}/{ed}",
                       DATE_X, ETH_TOP, ETH_BOTTOM, font_date)
 
-    # ── BACK: text fields ─────────────────────────────────────────────────────
-    x_b, y_b = BACK_TEXT_X, BACK_TEXT_Y
+    x_b, y_b = 1193, 57
     draw.text((x_b, y_b), "ስልክ | Phone Number", fill=ORANGE_RED, font=font_value_yellow)
     y_b += LINE_SPACING_BACK
     draw_strong_text(draw, (x_b, y_b), phone, font_value, BLACK)
@@ -658,20 +650,18 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
             draw_strong_text(draw, (x_b, y_b), line, font_value, BLACK)
             y_b += LINE_SPACING_BACK
 
-    # ── PHOTO ─────────────────────────────────────────────────────────────────
     if photo_b64:
         photo_img = decode_photo_b64(photo_b64)
         if photo_img:
             try:
-                photo_no_bg = remove(photo_img).convert("RGBA")
+                photo_no_bg = remove_bg(photo_img)
             except Exception:
                 photo_no_bg = photo_img.convert("RGBA")
-            photo_large = photo_no_bg.resize((PHOTO_LARGE_W, PHOTO_LARGE_H), Image.LANCZOS)
-            photo_small = photo_no_bg.resize((PHOTO_SMALL_W, PHOTO_SMALL_H), Image.LANCZOS)
+            photo_large = photo_no_bg.resize((350, 400), Image.LANCZOS)
+            photo_small = photo_no_bg.resize((124, 124), Image.LANCZOS)
             template.paste(photo_large, PHOTO_LARGE_POS, photo_large)
             template.paste(photo_small, PHOTO_SMALL_POS, photo_small)
 
-    # ── BARCODE (FAN number + stripes) ────────────────────────────────────────
     if fan:
         try:
             bc_img = create_barcode_img(fan)
@@ -679,18 +669,15 @@ def merge_to_template(api_data: dict, unique_id: str) -> bytes:
         except Exception as e:
             print(f"[warn] barcode: {e}")
 
-    # ── FIN image ─────────────────────────────────────────────────────────────
     fin_img = create_fin_img(fin_digits)
     template.paste(fin_img, FIN_POS, fin_img)
 
-    # ── QR code ───────────────────────────────────────────────────────────────
     qr_bytes = generate_qr_bytes(api_data)
     qr_img   = Image.open(io.BytesIO(qr_bytes)).convert("RGBA")
     alpha    = Image.new("L", qr_img.size, 255)
     qr_img.putalpha(alpha)
     template.paste(qr_img, QR_BACK_POS, qr_img)
 
-    # ── SN number ─────────────────────────────────────────────────────────────
     sn = fan[-12:] if len(fan) >= 12 else fan
     draw.text(SN_POS, sn, fill=BLACK, font=font_sn)
 
@@ -708,8 +695,16 @@ def index():
 
 @app.route("/api/config", methods=["GET"])
 def route_config():
+    """
+    Returns the reCAPTCHA site key to the frontend.
+    Key is discovered automatically — no manual config needed.
+    Includes a 'ready' flag so the UI can wait if discovery is still running.
+    """
     key = get_recaptcha_site_key()
-    return jsonify({"recaptchaSiteKey": key, "ready": bool(key)})
+    return jsonify({
+        "recaptchaSiteKey": key,
+        "ready": bool(key),
+    })
 
 
 @app.route("/api/verify", methods=["POST"])
@@ -717,10 +712,12 @@ def route_verify():
     body          = request.get_json(force=True)
     id_number     = body.get("idNumber", "").strip()
     captcha_value = body.get("captchaValue", "").strip()
+
     if not id_number:
         return jsonify({"error": "idNumber required"}), 400
     if not captcha_value:
         return jsonify({"error": "captchaValue required"}), 400
+
     try:
         token = api_verify(id_number, captcha_value)
         return jsonify({"token": token, "message": "OTP sent to registered phone"})
@@ -736,8 +733,10 @@ def route_validate():
     otp       = body.get("otp", "").strip()
     unique_id = body.get("uniqueId", "").strip()
     token     = body.get("token", "").strip()
+
     if not all([otp, unique_id, token]):
         return jsonify({"error": "otp, uniqueId and token required"}), 400
+
     try:
         data    = api_validate_otp(otp, unique_id, token)
         preview = {
@@ -797,21 +796,27 @@ def route_download_photo():
     cache = getattr(app, "_id_cache", None)
     if not cache:
         return jsonify({"error": "No authenticated session. Please verify OTP first."}), 400
+
     photo_b64 = cache["data"].get("photo", "")
     if not photo_b64:
         return jsonify({"error": "No photo found in identity data."}), 404
+
     try:
         body = request.get_json(force=True, silent=True) or {}
         size = body.get("size", [600, 700])
         w, h = int(size[0]), int(size[1])
+
         photo_img = decode_photo_b64(photo_b64)
         if not photo_img:
             return jsonify({"error": "Failed to decode photo."}), 500
+
         photo_rgb     = photo_img.convert("RGB")
         photo_resized = photo_rgb.resize((w, h), Image.LANCZOS)
+
         buf = io.BytesIO()
         photo_resized.save(buf, format="PNG", dpi=(300, 300))
         buf.seek(0)
+
         full_name = (
             cache["data"].get("fullName", {}).get("eng", "photo").replace(" ", "_")
         )
