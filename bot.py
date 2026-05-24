@@ -877,12 +877,16 @@ async def recv_a4_image(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data.setdefault("a4_images", []).append(buf.read())
             count = len(context.user_data["a4_images"])
             pages_needed = -(-count // MAX_PER_PAGE)  # ceiling division
+            
+            # Fixed: moved the conditional message outside the f-string to avoid syntax error
+            batch_msg = 'Send more images or tap ✅ Done!' if count < MAX_PER_PAGE * 10 else "📋 That's a big batch!"
+            
             await update.message.reply_text(
                 f"✅ <b>Image {count} Added!</b>\n\n"
                 f"━━━━━━━━━━━━━━━━━━━━━━\n"
                 f"📦 Cards collected: <b>{count}</b>\n"
                 f"📄 A4 pages needed: <b>{pages_needed}</b>\n\n"
-                f"{'Send more images or tap ✅ Done!' if count < MAX_PER_PAGE * 10 else '📋 That\\'s a big batch!'}\n"
+                f"{batch_msg}\n"
                 f"━━━━━━━━━━━━━━━━━━━━━━",
                 parse_mode=ParseMode.HTML)
         except Exception as e:
