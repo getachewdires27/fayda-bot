@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-â•”â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•—
-â•‘          ðŸ‡ªðŸ‡¹  FAYDA ID BOT  â€” ULTRA PREMIUM EDITION         â•‘
-â•‘                                                              â•‘
-â•‘  âœ¨ Smart â€¢ Colorful â€¢ Beautiful â€¢ Production-Ready          â•‘
-â•‘  ðŸªª Fayda Digital ID Generation via Official API            â•‘
-â•‘  ðŸ–¨ï¸  A4 PVC Card Layout (All Users)                         â•‘
-â•‘  ðŸ’³ Wallet System | ðŸ“¸ Screenshot Payments                  â•‘
-â•šâ•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+╔══════════════════════════════════════════════════════════════╗
+║          🇪🇹  FAYDA ID BOT  — ULTRA PREMIUM EDITION         ║
+║                                                              ║
+║  ✨ Smart • Colorful • Beautiful • Production-Ready          ║
+║  🪪 Fayda Digital ID Generation via Official API            ║
+║  🖨️  A4 PVC Card Layout (All Users)                         ║
+║  💳 Wallet System | 📸 Screenshot Payments                  ║
+╚══════════════════════════════════════════════════════════════╝
 """
 
 import os, io, re, logging, sqlite3, asyncio
@@ -28,9 +28,9 @@ from telegram.error import TelegramError
 
 from app import merge_to_template
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  âš™ï¸  CONFIG
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  ⚙️  CONFIG
+# ══════════════════════════════════════════════════════════════
 BOT_TOKEN        = os.getenv("BOT_TOKEN", "8795777301:AAHrHiXM1ToskX8t0wh1g-6dS5Hky1VBLDo")
 ADMIN_USERNAME   = "dhtechs_admin"
 ADMIN_CHAT_ID    = int(os.getenv("ADMIN_CHAT_ID", "0"))
@@ -48,9 +48,9 @@ API_HEADERS = {
     "Referer": "https://resident.fayda.et/"
 }
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ–¨ï¸  A4 SETTINGS (from app2.py â€” exact)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  🖨️  A4 SETTINGS (from app2.py — exact)
+# ══════════════════════════════════════════════════════════════
 A4_WIDTH          = 2480
 A4_HEIGHT         = 3508
 CARD_WIDTH        = 2191
@@ -65,9 +65,9 @@ CENTER_MARK_LEN   = 80
 
 os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ“  LOGGING
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  📝  LOGGING
+# ══════════════════════════════════════════════════════════════
 logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     level=logging.INFO,
@@ -75,9 +75,9 @@ logging.basicConfig(
 )
 log = logging.getLogger("fayda_bot")
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ”¢  STATES
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  🔢  STATES
+# ══════════════════════════════════════════════════════════════
 (
     WAIT_ID, WAIT_CAPTCHA, WAIT_OTP,
     WAIT_SCREENSHOT,
@@ -85,9 +85,9 @@ log = logging.getLogger("fayda_bot")
     WAIT_A4_IMAGES, WAIT_A4_FLIP,
 ) = range(8)
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ—„ï¸  DATABASE
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  🗄️  DATABASE
+# ══════════════════════════════════════════════════════════════
 def _get_conn():
     conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=30)
     conn.row_factory = sqlite3.Row
@@ -135,7 +135,7 @@ def init_db():
         INSERT OR IGNORE INTO global_settings (key,value) VALUES ('dd_token','');
     """)
     conn.commit(); conn.close()
-    log.info("âœ… Database initialised.")
+    log.info("✅ Database initialised.")
 
 def _db_upsert_user(chat_id, username, full_name):
     conn = _get_conn()
@@ -244,9 +244,9 @@ def _db_get_all_chat_ids():
     rows = conn.execute("SELECT chat_id FROM users").fetchall()
     conn.close(); return [r["chat_id"] for r in rows]
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ‘‘  ADMIN HELPERS
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  👑  ADMIN HELPERS
+# ══════════════════════════════════════════════════════════════
 _admin_chat_id = 0
 
 def get_admin_chat_id():
@@ -267,9 +267,9 @@ def is_admin(update):
     aid = get_admin_chat_id()
     return aid != 0 and u.id == aid
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ–¨ï¸  A4 CORE FUNCTIONS (app2.py â€” exact, verbatim)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  🖨️  A4 CORE FUNCTIONS (app2.py — exact, verbatim)
+# ══════════════════════════════════════════════════════════════
 def draw_crop_marks(draw, x, y):
     draw.line((x-CROP_OFFSET, y-CROP_LENGTH, x-CROP_OFFSET, y-CROP_OFFSET), fill="black", width=CROP_WIDTH_PX)
     draw.line((x-CROP_LENGTH, y-CROP_OFFSET, x-CROP_OFFSET, y-CROP_OFFSET), fill="black", width=CROP_WIDTH_PX)
@@ -327,9 +327,9 @@ def generate_a4_pages(images, mirror=False):
     pages[0].save(pdf_path, save_all=True, append_images=pages[1:], format="PDF", resolution=DPI)
     return pages, pdf_path, png_paths
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸŒ  CHANNEL CHECK
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  🌐  CHANNEL CHECK
+# ══════════════════════════════════════════════════════════════
 async def is_channel_member(bot, user_id):
     try:
         m = await bot.get_chat_member(f"@{REQUIRED_CHANNEL}", user_id)
@@ -342,15 +342,15 @@ async def require_channel(update, context):
     uid = update.effective_user.id
     if await is_channel_member(context.bot, uid): return True
     kb = InlineKeyboardMarkup([[
-        InlineKeyboardButton("ðŸ“¢ Join Channel", url=f"https://t.me/{REQUIRED_CHANNEL}"),
-        InlineKeyboardButton("âœ… I've Joined", callback_data="check_channel"),
+        InlineKeyboardButton("📢 Join Channel", url=f"https://t.me/{REQUIRED_CHANNEL}"),
+        InlineKeyboardButton("✅ I've Joined", callback_data="check_channel"),
     ]])
     await update.effective_message.reply_text(
-        "ðŸ” <b>Access Required</b>\n\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        "ðŸŒŸ Join our official channel to unlock the bot:\n\n"
-        f"   ðŸ‘‰ <b>t.me/{REQUIRED_CHANNEL}</b>\n\n"
-        "After joining, tap <b>âœ… I've Joined</b> below ðŸ‘‡",
+        "🔐 <b>Access Required</b>\n\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+        "🌟 Join our official channel to unlock the bot:\n\n"
+        f"   👉 <b>t.me/{REQUIRED_CHANNEL}</b>\n\n"
+        "After joining, tap <b>✅ I've Joined</b> below 👇",
         parse_mode=ParseMode.HTML, reply_markup=kb
     )
     return False
@@ -361,30 +361,30 @@ async def cb_check_channel(update, context):
     uid = update.effective_user.id
     if await is_channel_member(context.bot, uid):
         await query.edit_message_text(
-            "ðŸŽ‰ <b>Welcome to the Family!</b>\n\n"
-            "âœ… Membership verified successfully!\n\n"
-            "Tap <b>ðŸªª Generate ID Card</b> to get started ðŸš€",
+            "🎉 <b>Welcome to the Family!</b>\n\n"
+            "✅ Membership verified successfully!\n\n"
+            "Tap <b>🪪 Generate ID Card</b> to get started 🚀",
             parse_mode=ParseMode.HTML
         )
         loop = asyncio.get_event_loop()
         await loop.run_in_executor(None, _db_upsert_user,
             uid, update.effective_user.username, update.effective_user.full_name)
         await context.bot.send_message(uid,
-            "ðŸ‡ªðŸ‡¹ <b>Fayda ID Bot</b> â€” Use the menu below ðŸ‘‡",
+            "🇪🇹 <b>Fayda ID Bot</b> — Use the menu below 👇",
             parse_mode=ParseMode.HTML, reply_markup=user_menu())
     else:
         kb = InlineKeyboardMarkup([[
-            InlineKeyboardButton("ðŸ“¢ Join Channel", url=f"https://t.me/{REQUIRED_CHANNEL}"),
-            InlineKeyboardButton("âœ… I've Joined", callback_data="check_channel"),
+            InlineKeyboardButton("📢 Join Channel", url=f"https://t.me/{REQUIRED_CHANNEL}"),
+            InlineKeyboardButton("✅ I've Joined", callback_data="check_channel"),
         ]])
         await query.edit_message_text(
-            "âŒ <b>Not joined yet!</b>\n\n"
-            f"Please join <b>t.me/{REQUIRED_CHANNEL}</b> first,\nthen tap âœ… I've Joined.",
+            "❌ <b>Not joined yet!</b>\n\n"
+            f"Please join <b>t.me/{REQUIRED_CHANNEL}</b> first,\nthen tap ✅ I've Joined.",
             parse_mode=ParseMode.HTML, reply_markup=kb)
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ”Œ  API
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  🔌  API
+# ══════════════════════════════════════════════════════════════
 def _api_verify(id_number, captcha_value):
     dd = _db_get_setting("dd_token")
     headers = API_HEADERS.copy()
@@ -405,36 +405,36 @@ def _api_validate_otp(otp, unique_id, token):
     r.raise_for_status()
     return r.json()
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  âŒ¨ï¸  KEYBOARDS
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  ⌨️  KEYBOARDS
+# ══════════════════════════════════════════════════════════════
 def user_menu():
     return ReplyKeyboardMarkup([
-        [KeyboardButton("ðŸªª Generate ID Card")],
-        [KeyboardButton("ðŸ–¨ï¸ A4 Converter"), KeyboardButton("ðŸ’³ My Wallet")],
-        [KeyboardButton("ðŸ’° Top Up"), KeyboardButton("ðŸ“ž Support")],
+        [KeyboardButton("🪪 Generate ID Card")],
+        [KeyboardButton("🖨️ A4 Converter"), KeyboardButton("💳 My Wallet")],
+        [KeyboardButton("💰 Top Up"), KeyboardButton("📞 Support")],
     ], resize_keyboard=True)
 
 def admin_menu():
     return ReplyKeyboardMarkup([
-        [KeyboardButton("ðŸªª Generate ID Card"), KeyboardButton("ðŸ–¨ï¸ A4 Converter")],
-        [KeyboardButton("ðŸ“‹ Pending Payments"), KeyboardButton("ðŸ“ˆ Stats")],
-        [KeyboardButton("ðŸ‘¥ Users"), KeyboardButton("âœï¸ Edit Wallet")],
-        [KeyboardButton("ðŸ“£ Broadcast"), KeyboardButton("ðŸ’³ My Wallet")],
+        [KeyboardButton("🪪 Generate ID Card"), KeyboardButton("🖨️ A4 Converter")],
+        [KeyboardButton("📋 Pending Payments"), KeyboardButton("📈 Stats")],
+        [KeyboardButton("👥 Users"), KeyboardButton("✏️ Edit Wallet")],
+        [KeyboardButton("📣 Broadcast"), KeyboardButton("💳 My Wallet")],
     ], resize_keyboard=True)
 
 def cancel_kb():
-    return ReplyKeyboardMarkup([[KeyboardButton("âŒ Cancel")]], resize_keyboard=True)
+    return ReplyKeyboardMarkup([[KeyboardButton("❌ Cancel")]], resize_keyboard=True)
 
 def a4_collect_kb():
     return ReplyKeyboardMarkup([
-        [KeyboardButton("âœ… Done â€” Generate A4")],
-        [KeyboardButton("âŒ Cancel")]
+        [KeyboardButton("✅ Done — Generate A4")],
+        [KeyboardButton("❌ Cancel")]
     ], resize_keyboard=True)
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ“¡  SAFE SEND
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  📡  SAFE SEND
+# ══════════════════════════════════════════════════════════════
 async def safe_send(bot, chat_id, text, **kw):
     try: await bot.send_message(chat_id, text, **kw)
     except TelegramError as e: log.warning(f"safe_send {chat_id}: {e}")
@@ -443,9 +443,9 @@ async def safe_send_photo(bot, chat_id, photo, caption=None, **kw):
     try: await bot.send_photo(chat_id, photo, caption=caption, **kw)
     except TelegramError as e: log.warning(f"safe_send_photo {chat_id}: {e}")
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ   /start
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  🏠  /start
+# ══════════════════════════════════════════════════════════════
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     loop = asyncio.get_event_loop()
@@ -455,17 +455,17 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if u.username and u.username.lower() == ADMIN_USERNAME.lower():
         if get_admin_chat_id() != u.id:
             set_admin_chat_id(u.id)
-            log.info(f"ðŸ‘‘ Admin registered: {u.id}")
+            log.info(f"👑 Admin registered: {u.id}")
 
     if is_admin(update):
         await update.message.reply_text(
-            "ðŸ‘‘ <b>ADMIN PANEL</b> â€” Fayda ID Bot\n"
-            "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n\n"
-            f"ðŸ™‹ Welcome back, <b>{u.first_name}</b>!\n\n"
-            "ðŸ“Š Use the menu below to manage users,\n"
+            "👑 <b>ADMIN PANEL</b> — Fayda ID Bot\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n\n"
+            f"🙋 Welcome back, <b>{u.first_name}</b>!\n\n"
+            "📊 Use the menu below to manage users,\n"
             "   payments, wallet & broadcasts.\n\n"
-            "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-            "âš¡ All systems operational",
+            "━━━━━━━━━━━━━━━━━━━━━━\n"
+            "⚡ All systems operational",
             reply_markup=admin_menu(), parse_mode=ParseMode.HTML)
         return
 
@@ -475,36 +475,36 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     trials_left = FREE_TRIALS - user["trials_used"]
     if trials_left > 0:
         status_line = (
-            f"ðŸŽ <b>Free Trial Available!</b>\n"
+            f"🎁 <b>Free Trial Available!</b>\n"
             f"   You have <b>{trials_left}</b> free generation(s) ready to use!"
         )
-        status_icon = "ðŸŸ¢"
+        status_icon = "🟢"
     else:
         birr = user["wallet"]
         gens = birr // PRICE_PER_GEN
-        status_icon = "ðŸŸ¡" if birr > 0 else "ðŸ”´"
+        status_icon = "🟡" if birr > 0 else "🔴"
         status_line = (
-            f"ðŸ’³ <b>Wallet Balance:</b> {birr} ETB\n"
-            f"   ðŸªª Can generate: <b>{gens}</b> ID card(s)"
+            f"💳 <b>Wallet Balance:</b> {birr} ETB\n"
+            f"   🪪 Can generate: <b>{gens}</b> ID card(s)"
         )
 
     await update.message.reply_text(
-        f"ðŸ‡ªðŸ‡¹ <b>áˆ°áˆ‹áˆá£ {u.first_name}!</b>  Welcome to Fayda ID Bot\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n\n"
-        "ðŸªª Generate your <b>official Fayda Digital ID</b> card\n"
+        f"🇪🇹 <b>ሰላም፣ {u.first_name}!</b>  Welcome to Fayda ID Bot\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        "🪪 Generate your <b>official Fayda Digital ID</b> card\n"
         "   in seconds using the Fayda API.\n\n"
         f"{status_icon} <b>Your Status:</b>\n"
         f"{status_line}\n\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        f"ðŸ’µ <b>Price:</b> {PRICE_PER_GEN} ETB / generation\n"
-        f"ðŸ“± <b>TeleBirr:</b> <code>{PAYMENT_PHONE}</code>\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n\n"
-        "ðŸ‘‡ <b>Choose an option below to get started!</b>",
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💵 <b>Price:</b> {PRICE_PER_GEN} ETB / generation\n"
+        f"📱 <b>TeleBirr:</b> <code>{PAYMENT_PHONE}</code>\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        "👇 <b>Choose an option below to get started!</b>",
         reply_markup=user_menu(), parse_mode=ParseMode.HTML)
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸªª  GENERATE ID FLOW
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  🪪  GENERATE ID FLOW
+# ══════════════════════════════════════════════════════════════
 async def start_generate(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     loop = asyncio.get_event_loop()
@@ -518,82 +518,82 @@ async def start_generate(update: Update, context: ContextTypes.DEFAULT_TYPE):
         has_pending = await loop.run_in_executor(None, _db_has_pending, u.id)
         if has_pending:
             await update.message.reply_text(
-                "â³ <b>Payment Under Review</b>\n\n"
-                "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-                "ðŸ” Your payment screenshot is being\n"
+                "⏳ <b>Payment Under Review</b>\n\n"
+                "━━━━━━━━━━━━━━━━━━━━━━\n"
+                "🔍 Your payment screenshot is being\n"
                 "   reviewed by our admin team.\n\n"
-                "â±ï¸ Approval is usually within minutes.\n"
+                "⏱️ Approval is usually within minutes.\n"
                 "   You'll get a notification once approved!\n"
-                "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+                "━━━━━━━━━━━━━━━━━━━━━━",
                 parse_mode=ParseMode.HTML)
         else:
             await update.message.reply_text(
-                "âŒ <b>Insufficient Balance</b>\n\n"
-                "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-                f"ðŸ’° You need at least <b>{PRICE_PER_GEN} ETB</b>\n"
+                "❌ <b>Insufficient Balance</b>\n\n"
+                "━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"💰 You need at least <b>{PRICE_PER_GEN} ETB</b>\n"
                 "   to generate an ID card.\n\n"
-                "ðŸ“± Tap <b>ðŸ’° Top Up</b> to add funds\n"
+                "📱 Tap <b>💰 Top Up</b> to add funds\n"
                 f"   via TeleBirr: <code>{PAYMENT_PHONE}</code>\n"
-                "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+                "━━━━━━━━━━━━━━━━━━━━━━",
                 parse_mode=ParseMode.HTML)
         return ConversationHandler.END
 
     context.user_data.clear()
     await update.message.reply_text(
-        "ðŸªª <b>Generate Fayda ID Card</b>\n\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        "ðŸ“‹ <b>Step 1 of 3</b> â€” Enter your FCN\n\n"
-        "ðŸ”¢ Please type your <b>16-digit</b>\n"
+        "🪪 <b>Generate Fayda ID Card</b>\n\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+        "📋 <b>Step 1 of 3</b> — Enter your FCN\n\n"
+        "🔢 Please type your <b>16-digit</b>\n"
         "   Fayda ID Number (FCN):\n\n"
         "   Example: <code>1234567890123456</code>\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+        "━━━━━━━━━━━━━━━━━━━━━━",
         parse_mode=ParseMode.HTML, reply_markup=cancel_kb())
     return WAIT_ID
 
 async def recv_id_number(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = update.message.text.strip()
-    if text == "âŒ Cancel": return await _cancel(update, context)
+    if text == "❌ Cancel": return await _cancel(update, context)
     digits = re.sub(r"[\s\-]", "", text)
     if not digits.isdigit() or len(digits) != 16:
         await update.message.reply_text(
-            "âš ï¸ <b>Invalid FCN Number</b>\n\n"
-            "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-            "â— Your FCN must be <b>exactly 16 digits</b>.\n\n"
-            "âœï¸ Please try again:\n"
+            "⚠️ <b>Invalid FCN Number</b>\n\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n"
+            "❗ Your FCN must be <b>exactly 16 digits</b>.\n\n"
+            "✏️ Please try again:\n"
             "   Example: <code>1234567890123456</code>\n"
-            "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+            "━━━━━━━━━━━━━━━━━━━━━━",
             parse_mode=ParseMode.HTML)
         return WAIT_ID
     context.user_data["id_number"] = digits
     context.user_data["unique_id"] = digits
     await update.message.reply_text(
-        "ðŸ” <b>Step 2 of 3</b> â€” CAPTCHA Verification\n\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        "ðŸ¤– To verify you're human, type exactly:\n\n"
-        "        <b>A</b>  â† Capital letter A\n\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+        "🔐 <b>Step 2 of 3</b> — CAPTCHA Verification\n\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+        "🤖 To verify you're human, type exactly:\n\n"
+        "        <b>A</b>  ← Capital letter A\n\n"
+        "━━━━━━━━━━━━━━━━━━━━━━",
         parse_mode=ParseMode.HTML)
     return WAIT_CAPTCHA
 
 async def recv_captcha(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = update.message.text.strip()
-    if text == "âŒ Cancel": return await _cancel(update, context)
+    if text == "❌ Cancel": return await _cancel(update, context)
     id_number = context.user_data.get("id_number", "")
     msg = await update.message.reply_text(
-        "â³ <b>Connecting to Fayda API...</b>\n\n"
-        "ðŸ“¡ Sending OTP to your registered phone.\n"
-        "   Please wait a moment... ðŸ”„")
+        "⏳ <b>Connecting to Fayda API...</b>\n\n"
+        "📡 Sending OTP to your registered phone.\n"
+        "   Please wait a moment... 🔄")
     loop = asyncio.get_event_loop()
     try:
         token = await loop.run_in_executor(None, _api_verify, id_number, text)
         context.user_data["token"] = token
         await msg.edit_text(
-            "ðŸ“± <b>OTP Sent Successfully!</b>\n\n"
-            "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-            "ðŸ“‹ <b>Step 3 of 3</b> â€” Enter OTP\n\n"
-            "âœ‰ï¸ Check your phone for the OTP\n"
+            "📱 <b>OTP Sent Successfully!</b>\n\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n"
+            "📋 <b>Step 3 of 3</b> — Enter OTP\n\n"
+            "✉️ Check your phone for the OTP\n"
             "   from Fayda and enter it below:\n"
-            "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+            "━━━━━━━━━━━━━━━━━━━━━━",
             parse_mode=ParseMode.HTML)
         return WAIT_OTP
     except requests.HTTPError as e:
@@ -603,49 +603,49 @@ async def recv_captcha(update: Update, context: ContextTypes.DEFAULT_TYPE):
             aid = get_admin_chat_id()
             if aid:
                 await safe_send(context.bot, aid,
-                    f"âš ï¸ <b>ðŸ”´ DD Token Expired!</b>\n\n"
-                    f"ðŸ‘¤ User: {update.effective_user.full_name}\n"
+                    f"⚠️ <b>🔴 DD Token Expired!</b>\n\n"
+                    f"👤 User: {update.effective_user.full_name}\n"
                     f"   (@{update.effective_user.username})\n"
-                    f"ðŸ”¢ Error: HTTP {code}\n\n"
-                    f"ðŸ”§ Fix: <code>/set_ddtoken NEW_TOKEN</code>",
+                    f"🔢 Error: HTTP {code}\n\n"
+                    f"🔧 Fix: <code>/set_ddtoken NEW_TOKEN</code>",
                     parse_mode=ParseMode.HTML)
             await msg.edit_text(
-                "ðŸ”´ <b>System Token Expired</b>\n\n"
+                "🔴 <b>System Token Expired</b>\n\n"
                 "Our admin has been notified automatically.\n"
-                "Please try again in a few minutes. ðŸ™")
+                "Please try again in a few minutes. 🙏")
         else:
             await msg.edit_text(
-                f"âŒ <b>API Error (HTTP {code})</b>\n\n"
+                f"❌ <b>API Error (HTTP {code})</b>\n\n"
                 f"Please check your ID number and try again.\n"
                 f"<i>{body}</i>", parse_mode=ParseMode.HTML)
         return WAIT_ID
     except requests.RequestException as e:
         await msg.edit_text(
-            f"ðŸŒ <b>Connection Error</b>\n\n"
+            f"🌐 <b>Connection Error</b>\n\n"
             f"Network issue. Please try again.\n<i>{str(e)[:150]}</i>",
             parse_mode=ParseMode.HTML)
         return WAIT_CAPTCHA
     except Exception as e:
         log.exception("captcha error")
-        await msg.edit_text(f"âŒ Unexpected error: {str(e)[:200]}")
+        await msg.edit_text(f"❌ Unexpected error: {str(e)[:200]}")
         return WAIT_ID
 
 async def recv_otp(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = update.message.text.strip()
-    if text == "âŒ Cancel": return await _cancel(update, context)
+    if text == "❌ Cancel": return await _cancel(update, context)
     token = context.user_data.get("token", "")
     unique_id = context.user_data.get("unique_id", "")
     if not token or not unique_id:
-        await update.message.reply_text("âš ï¸ Session expired. Please start over with /start.")
+        await update.message.reply_text("⚠️ Session expired. Please start over with /start.")
         return await _cancel(update, context)
     msg = await update.message.reply_text(
-        "âš™ï¸ <b>Generating your ID Card...</b>\n\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        "ðŸ” Validating OTP...\n"
-        "ðŸ“¥ Fetching your Fayda data...\n"
-        "ðŸŽ¨ Rendering ID card...\n\n"
-        "â±ï¸ This may take 30â€“60 seconds\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”")
+        "⚙️ <b>Generating your ID Card...</b>\n\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+        "🔐 Validating OTP...\n"
+        "📥 Fetching your Fayda data...\n"
+        "🎨 Rendering ID card...\n\n"
+        "⏱️ This may take 30–60 seconds\n"
+        "━━━━━━━━━━━━━━━━━━━━━━")
     loop = asyncio.get_event_loop()
     try:
         api_data = await loop.run_in_executor(None, _api_validate_otp, text, unique_id, token)
@@ -654,46 +654,46 @@ async def recv_otp(update: Update, context: ContextTypes.DEFAULT_TYPE):
         deduct_type, remaining = await loop.run_in_executor(None, _db_deduct, update.effective_user.id)
         if deduct_type == "trial":
             bal_note = (
-                f"ðŸŽ Free trial used! <b>{remaining}</b> trial(s) remaining."
+                f"🎁 Free trial used! <b>{remaining}</b> trial(s) remaining."
                 if remaining > 0 else
-                "ðŸŽ Last free trial used.\nTap ðŸ’° Top Up to continue!"
+                "🎁 Last free trial used.\nTap 💰 Top Up to continue!"
             )
         else:
             gens_left = remaining // PRICE_PER_GEN
-            bal_note = f"ðŸ’³ Wallet: <b>{remaining} ETB</b>  ({gens_left} generation(s) left)"
+            bal_note = f"💳 Wallet: <b>{remaining} ETB</b>  ({gens_left} generation(s) left)"
 
         await msg.delete()
         await update.message.reply_photo(
             photo=io.BytesIO(png_bytes),
             caption=(
-                "âœ… <b>Your Fayda ID Card is Ready!</b>\n\n"
-                "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
+                "✅ <b>Your Fayda ID Card is Ready!</b>\n\n"
+                "━━━━━━━━━━━━━━━━━━━━━━\n"
                 f"{bal_note}\n\n"
-                "ðŸ–¨ï¸ Want a print-ready version?\n"
-                "   Tap <b>ðŸ–¨ï¸ A4 Converter</b> and upload this image!\n\n"
-                f"ðŸ“ž Support: @{ADMIN_USERNAME}\n"
-                "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”"
+                "🖨️ Want a print-ready version?\n"
+                "   Tap <b>🖨️ A4 Converter</b> and upload this image!\n\n"
+                f"📞 Support: @{ADMIN_USERNAME}\n"
+                "━━━━━━━━━━━━━━━━━━━━━━"
             ),
             parse_mode=ParseMode.HTML)
 
         kb = admin_menu() if is_admin(update) else user_menu()
-        await update.message.reply_text("ðŸ‘‡ What would you like to do next?", reply_markup=kb)
+        await update.message.reply_text("👇 What would you like to do next?", reply_markup=kb)
         return ConversationHandler.END
     except requests.HTTPError as e:
         code = e.response.status_code
         if code in (401, 403):
-            await msg.edit_text("âŒ OTP expired or invalid.\nPlease start over with /start.")
+            await msg.edit_text("❌ OTP expired or invalid.\nPlease start over with /start.")
         else:
-            await msg.edit_text(f"âŒ Validation failed (HTTP {code}).\nCheck OTP and try again.")
+            await msg.edit_text(f"❌ Validation failed (HTTP {code}).\nCheck OTP and try again.")
         return ConversationHandler.END
     except Exception as e:
         log.exception("OTP/ID generation error")
-        await msg.edit_text(f"âŒ Error generating ID: {str(e)[:300]}\n\nPlease try again.")
+        await msg.edit_text(f"❌ Error generating ID: {str(e)[:300]}\n\nPlease try again.")
         return ConversationHandler.END
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ’°  TOP UP FLOW
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  💰  TOP UP FLOW
+# ══════════════════════════════════════════════════════════════
 async def start_topup(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     loop = asyncio.get_event_loop()
@@ -701,40 +701,40 @@ async def start_topup(update: Update, context: ContextTypes.DEFAULT_TYPE):
     has_pending = await loop.run_in_executor(None, _db_has_pending, u.id)
     if has_pending:
         await update.message.reply_text(
-            "â³ <b>Payment Still Pending</b>\n\n"
-            "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-            "ðŸ” You already have a payment under review.\n\n"
-            "â±ï¸ Please wait for admin approval.\n"
+            "⏳ <b>Payment Still Pending</b>\n\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n"
+            "🔍 You already have a payment under review.\n\n"
+            "⏱️ Please wait for admin approval.\n"
             "   You'll be notified once it's done!\n"
-            "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+            "━━━━━━━━━━━━━━━━━━━━━━",
             parse_mode=ParseMode.HTML)
         return ConversationHandler.END
 
     await update.message.reply_text(
-        "ðŸ’° <b>Top Up Your Wallet</b>\n\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        f"ðŸ“Œ <b>Step 1:</b> Send ETB to:\n"
-        f"   ðŸ“± TeleBirr: <code>{PAYMENT_PHONE}</code>\n\n"
-        f"   â€¢ Minimum: <b>{PRICE_PER_GEN} ETB</b> = 1 ID card\n"
-        f"   â€¢ 100 ETB = 2 cards | 150 ETB = 3 cards\n\n"
-        f"ðŸ“Œ <b>Step 2:</b> Screenshot the confirmation\n\n"
-        f"ðŸ“Œ <b>Step 3:</b> Send the screenshot here ðŸ‘‡\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        "âš¡ Approval is usually within minutes!",
+        "💰 <b>Top Up Your Wallet</b>\n\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"📌 <b>Step 1:</b> Send ETB to:\n"
+        f"   📱 TeleBirr: <code>{PAYMENT_PHONE}</code>\n\n"
+        f"   • Minimum: <b>{PRICE_PER_GEN} ETB</b> = 1 ID card\n"
+        f"   • 100 ETB = 2 cards | 150 ETB = 3 cards\n\n"
+        f"📌 <b>Step 2:</b> Screenshot the confirmation\n\n"
+        f"📌 <b>Step 3:</b> Send the screenshot here 👇\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+        "⚡ Approval is usually within minutes!",
         parse_mode=ParseMode.HTML, reply_markup=cancel_kb())
     return WAIT_SCREENSHOT
 
 async def recv_screenshot(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if update.message.text and update.message.text.strip() == "âŒ Cancel":
+    if update.message.text and update.message.text.strip() == "❌ Cancel":
         return await _cancel(update, context)
     if not update.message.photo:
         await update.message.reply_text(
-            "ðŸ“¸ <b>Screenshot Required</b>\n\n"
-            "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
+            "📸 <b>Screenshot Required</b>\n\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n"
             "Please send a <b>photo/screenshot</b> of your\n"
             "TeleBirr payment confirmation.\n\n"
-            "ðŸ“± Take a screenshot â†’ Send it here\n"
-            "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+            "📱 Take a screenshot → Send it here\n"
+            "━━━━━━━━━━━━━━━━━━━━━━",
             parse_mode=ParseMode.HTML)
         return WAIT_SCREENSHOT
 
@@ -751,36 +751,36 @@ async def recv_screenshot(update: Update, context: ContextTypes.DEFAULT_TYPE):
     admin_id = get_admin_chat_id()
     if admin_id:
         kb = InlineKeyboardMarkup([[
-            InlineKeyboardButton("âœ… Approve", callback_data=f"pay_ok:{pid}"),
-            InlineKeyboardButton("âŒ Reject", callback_data=f"pay_no:{pid}"),
+            InlineKeyboardButton("✅ Approve", callback_data=f"pay_ok:{pid}"),
+            InlineKeyboardButton("❌ Reject", callback_data=f"pay_no:{pid}"),
         ]])
         try:
             await context.bot.send_photo(admin_id, photo=file_id,
                 caption=(
-                    f"ðŸ”” <b>New Payment Request #{pid}</b>\n\n"
-                    f"ðŸ‘¤ {u.full_name} (@{u.username or 'N/A'})\n"
-                    f"ðŸ†” Chat: <code>{u.id}</code>\n"
-                    f"ðŸ’µ Amount: <b>{amount} ETB</b>\n"
-                    f"ðŸ“… {datetime.now().strftime('%Y-%m-%d %H:%M')}"
+                    f"🔔 <b>New Payment Request #{pid}</b>\n\n"
+                    f"👤 {u.full_name} (@{u.username or 'N/A'})\n"
+                    f"🆔 Chat: <code>{u.id}</code>\n"
+                    f"💵 Amount: <b>{amount} ETB</b>\n"
+                    f"📅 {datetime.now().strftime('%Y-%m-%d %H:%M')}"
                 ),
                 reply_markup=kb, parse_mode=ParseMode.HTML)
         except TelegramError as e:
             log.warning(f"Admin notify failed: {e}")
 
     await update.message.reply_text(
-        "âœ… <b>Payment Screenshot Received!</b>\n\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        f"ðŸ“‹ Reference #: <b>{pid}</b>\n"
-        f"ðŸ’µ Amount: <b>{amount} ETB</b>\n\n"
-        "â³ Waiting for admin approval...\n"
-        "   ðŸ”” You'll be notified automatically!\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+        "✅ <b>Payment Screenshot Received!</b>\n\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"📋 Reference #: <b>{pid}</b>\n"
+        f"💵 Amount: <b>{amount} ETB</b>\n\n"
+        "⏳ Waiting for admin approval...\n"
+        "   🔔 You'll be notified automatically!\n"
+        "━━━━━━━━━━━━━━━━━━━━━━",
         parse_mode=ParseMode.HTML, reply_markup=user_menu())
     return ConversationHandler.END
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ–¨ï¸  A4 CONVERTER FLOW  (all users, no size restriction)
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  🖨️  A4 CONVERTER FLOW  (all users, no size restriction)
+# ══════════════════════════════════════════════════════════════
 async def start_a4_convert(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     loop = asyncio.get_event_loop()
@@ -790,21 +790,21 @@ async def start_a4_convert(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["a4_flip"] = False
 
     await update.message.reply_text(
-        "ðŸ–¨ï¸ <b>A4 PVC Card Converter</b>\n\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        "ðŸ“ Creates print-ready A4 layout with:\n"
-        "   âœ‚ï¸ Crop marks for precise cutting\n"
-        "   âŠ• Center alignment guides\n"
-        "   ðŸ—‚ï¸ Up to 5 cards per A4 page\n"
-        "   ðŸ“„ Output: PDF + PNG (300 DPI)\n\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        "âš ï¸ <b>IMPORTANT:</b>\n"
-        "   ðŸ“² Upload only ID card images\n"
+        "🖨️ <b>A4 PVC Card Converter</b>\n\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+        "📐 Creates print-ready A4 layout with:\n"
+        "   ✂️ Crop marks for precise cutting\n"
+        "   ⊕ Center alignment guides\n"
+        "   🗂️ Up to 5 cards per A4 page\n"
+        "   📄 Output: PDF + PNG (300 DPI)\n\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+        "⚠️ <b>IMPORTANT:</b>\n"
+        "   📲 Upload only ID card images\n"
         "   <b>downloaded from this bot</b>.\n"
         "   Other images won't fit the template\n"
-        "   (must be exactly 2191Ã—667 px).\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n\n"
-        "ðŸ“¤ Send your card image(s) now:",
+        "   (must be exactly 2191×667 px).\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        "📤 Send your card image(s) now:",
         parse_mode=ParseMode.HTML,
         reply_markup=a4_collect_kb())
     return WAIT_A4_IMAGES
@@ -812,17 +812,17 @@ async def start_a4_convert(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def recv_a4_image(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (update.message.text or "").strip() if update.message.text else ""
 
-    if text == "âŒ Cancel":
+    if text == "❌ Cancel":
         context.user_data.pop("a4_images", None)
         kb = admin_menu() if is_admin(update) else user_menu()
-        await update.message.reply_text("âŒ Cancelled.", reply_markup=kb)
+        await update.message.reply_text("❌ Cancelled.", reply_markup=kb)
         return ConversationHandler.END
 
-    if text == "âœ… Done â€” Generate A4":
+    if text == "✅ Done — Generate A4":
         images_data = context.user_data.get("a4_images", [])
         if not images_data:
             await update.message.reply_text(
-                "âš ï¸ <b>No Images Yet!</b>\n\n"
+                "⚠️ <b>No Images Yet!</b>\n\n"
                 "Please send at least one ID card image\n"
                 "downloaded from this bot first.",
                 parse_mode=ParseMode.HTML)
@@ -830,17 +830,17 @@ async def recv_a4_image(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         # Ask about flip
         kb = InlineKeyboardMarkup([[
-            InlineKeyboardButton("â†”ï¸ Yes, Flip Horizontally", callback_data="a4_flip_yes"),
-            InlineKeyboardButton("âž¡ï¸ No, Keep Normal", callback_data="a4_flip_no"),
+            InlineKeyboardButton("↔️ Yes, Flip Horizontally", callback_data="a4_flip_yes"),
+            InlineKeyboardButton("➡️ No, Keep Normal", callback_data="a4_flip_no"),
         ]])
         await update.message.reply_text(
-            "â†”ï¸ <b>Horizontal Flip Option</b>\n\n"
-            "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-            f"ðŸ“¦ {len(images_data)} image(s) ready to process.\n\n"
-            "ðŸ”„ Do you want to <b>flip the cards\n"
+            "↔️ <b>Horizontal Flip Option</b>\n\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"📦 {len(images_data)} image(s) ready to process.\n\n"
+            "🔄 Do you want to <b>flip the cards\n"
             "   horizontally</b> before printing?\n\n"
             "   <i>(Useful for double-sided PVC printing)</i>\n"
-            "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+            "━━━━━━━━━━━━━━━━━━━━━━",
             parse_mode=ParseMode.HTML,
             reply_markup=kb)
         return WAIT_A4_FLIP
@@ -861,15 +861,15 @@ async def recv_a4_image(update: Update, context: ContextTypes.DEFAULT_TYPE):
             w, h = img.size
             if (w, h) != (CARD_WIDTH, CARD_HEIGHT):
                 await update.message.reply_text(
-                    "âš ï¸ <b>Wrong Image Size â€” Skipped!</b>\n\n"
-                    "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-                    f"âŒ Your image: <b>{w}Ã—{h} px</b>\n"
-                    f"âœ… Required:   <b>{CARD_WIDTH}Ã—{CARD_HEIGHT} px</b>\n\n"
-                    "ðŸ”” <b>Only use ID card images downloaded\n"
+                    "⚠️ <b>Wrong Image Size — Skipped!</b>\n\n"
+                    "━━━━━━━━━━━━━━━━━━━━━━\n"
+                    f"❌ Your image: <b>{w}×{h} px</b>\n"
+                    f"✅ Required:   <b>{CARD_WIDTH}×{CARD_HEIGHT} px</b>\n\n"
+                    "🔔 <b>Only use ID card images downloaded\n"
                     "   directly from this bot.</b>\n\n"
                     "   Other images will not fit the\n"
                     "   official Fayda card template.\n"
-                    "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+                    "━━━━━━━━━━━━━━━━━━━━━━",
                     parse_mode=ParseMode.HTML)
                 return WAIT_A4_IMAGES
 
@@ -878,20 +878,20 @@ async def recv_a4_image(update: Update, context: ContextTypes.DEFAULT_TYPE):
             count = len(context.user_data["a4_images"])
             pages_needed = -(-count // MAX_PER_PAGE)  # ceiling division
             await update.message.reply_text(
-                f"âœ… <b>Image {count} Added!</b>\n\n"
-                f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-                f"ðŸ“¦ Cards collected: <b>{count}</b>\n"
-                f"ðŸ“„ A4 pages needed: <b>{pages_needed}</b>\n\n"
-                f"{'Send more images or tap âœ… Done!' if count < MAX_PER_PAGE * 10 else 'ðŸ“‹ That\\'s a big batch!'}\n"
-                f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+                f"✅ <b>Image {count} Added!</b>\n\n"
+                f"━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"📦 Cards collected: <b>{count}</b>\n"
+                f"📄 A4 pages needed: <b>{pages_needed}</b>\n\n"
+                f"{'Send more images or tap ✅ Done!' if count < MAX_PER_PAGE * 10 else '📋 That\\'s a big batch!'}\n"
+                f"━━━━━━━━━━━━━━━━━━━━━━",
                 parse_mode=ParseMode.HTML)
         except Exception as e:
-            await update.message.reply_text(f"âš ï¸ Could not read image: {str(e)[:100]}")
+            await update.message.reply_text(f"⚠️ Could not read image: {str(e)[:100]}")
         return WAIT_A4_IMAGES
 
     await update.message.reply_text(
-        "ðŸ“¤ Please <b>send a photo</b> or document,\n"
-        "or tap <b>âœ… Done</b> to generate the A4 layout.",
+        "📤 Please <b>send a photo</b> or document,\n"
+        "or tap <b>✅ Done</b> to generate the A4 layout.",
         parse_mode=ParseMode.HTML)
     return WAIT_A4_IMAGES
 
@@ -901,17 +901,17 @@ async def cb_a4_flip(update: Update, context: ContextTypes.DEFAULT_TYPE):
     mirror = query.data == "a4_flip_yes"
     images_data = context.user_data.get("a4_images", [])
 
-    flip_label = "â†”ï¸ Horizontal flip: ON" if mirror else "âž¡ï¸ Horizontal flip: OFF"
+    flip_label = "↔️ Horizontal flip: ON" if mirror else "➡️ Horizontal flip: OFF"
 
     await query.edit_message_text(
-        f"âš™ï¸ <b>Generating A4 Layout...</b>\n\n"
-        f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        f"ðŸ–¼ï¸ Processing <b>{len(images_data)}</b> card(s)...\n"
+        f"⚙️ <b>Generating A4 Layout...</b>\n\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🖼️ Processing <b>{len(images_data)}</b> card(s)...\n"
         f"{flip_label}\n\n"
-        f"ðŸ“ Arranging layout...\n"
-        f"âœ‚ï¸ Adding crop marks...\n"
-        f"ðŸ“„ Exporting PDF + PNG...\n"
-        f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+        f"📐 Arranging layout...\n"
+        f"✂️ Adding crop marks...\n"
+        f"📄 Exporting PDF + PNG...\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━",
         parse_mode=ParseMode.HTML)
 
     loop = asyncio.get_event_loop()
@@ -925,7 +925,7 @@ async def cb_a4_flip(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not pages:
             await context.bot.send_message(
                 update.effective_chat.id,
-                "âŒ No valid images found. Please check sizes.",
+                "❌ No valid images found. Please check sizes.",
                 parse_mode=ParseMode.HTML)
             context.user_data.pop("a4_images", None)
             kb = admin_menu() if is_admin(update) else user_menu()
@@ -939,14 +939,14 @@ async def cb_a4_flip(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 document=f,
                 filename="Fayda_A4_PVC_READY.pdf",
                 caption=(
-                    "âœ… <b>A4 Print-Ready PDF!</b>\n\n"
-                    "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-                    f"ðŸ“„ Pages: <b>{len(pages)}</b>\n"
-                    f"ðŸªª Cards: <b>{len(images_data)}</b>\n"
+                    "✅ <b>A4 Print-Ready PDF!</b>\n\n"
+                    "━━━━━━━━━━━━━━━━━━━━━━\n"
+                    f"📄 Pages: <b>{len(pages)}</b>\n"
+                    f"🪪 Cards: <b>{len(images_data)}</b>\n"
                     f"{flip_label}\n"
-                    f"ðŸ–¨ï¸ Resolution: <b>300 DPI</b>\n\n"
-                    "ðŸ“‹ Send to your PVC card printer!\n"
-                    "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”"
+                    f"🖨️ Resolution: <b>300 DPI</b>\n\n"
+                    "📋 Send to your PVC card printer!\n"
+                    "━━━━━━━━━━━━━━━━━━━━━━"
                 ),
                 parse_mode=ParseMode.HTML)
 
@@ -957,42 +957,42 @@ async def cb_a4_flip(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     update.effective_chat.id,
                     document=f,
                     filename=f"A4_Page_{i}.png",
-                    caption=f"ðŸ–¼ï¸ <b>Page {i} of {len(png_paths)}</b> â€” PNG (300 DPI)",
+                    caption=f"🖼️ <b>Page {i} of {len(png_paths)}</b> — PNG (300 DPI)",
                     parse_mode=ParseMode.HTML)
 
     except Exception as e:
         log.exception("A4 generation error")
         await context.bot.send_message(
             update.effective_chat.id,
-            f"âŒ <b>Error generating A4:</b>\n<i>{str(e)[:300]}</i>",
+            f"❌ <b>Error generating A4:</b>\n<i>{str(e)[:300]}</i>",
             parse_mode=ParseMode.HTML)
 
     context.user_data.pop("a4_images", None)
     kb = admin_menu() if is_admin(update) else user_menu()
     await context.bot.send_message(
         update.effective_chat.id,
-        "ðŸŽ‰ <b>Done!</b> Your print files are ready above ðŸ‘†",
+        "🎉 <b>Done!</b> Your print files are ready above 👆",
         parse_mode=ParseMode.HTML,
         reply_markup=kb)
     return ConversationHandler.END
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ’³  PAYMENT CALLBACKS
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  💳  PAYMENT CALLBACKS
+# ══════════════════════════════════════════════════════════════
 async def cb_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     if not is_admin(update):
-        await query.answer("â›” Admin only!", show_alert=True); return
+        await query.answer("⛔ Admin only!", show_alert=True); return
 
     action, pid_str = query.data.split(":", 1)
     pid = int(pid_str)
     loop = asyncio.get_event_loop()
     payment = await loop.run_in_executor(None, _db_get_payment, pid)
     if not payment:
-        await query.edit_message_caption("â“ Payment not found."); return
+        await query.edit_message_caption("❓ Payment not found."); return
     if payment["status"] != "pending":
-        await query.edit_message_caption(f"â„¹ï¸ Payment #{pid} already {payment['status']}."); return
+        await query.edit_message_caption(f"ℹ️ Payment #{pid} already {payment['status']}."); return
 
     admin_name = update.effective_user.username or str(update.effective_user.id)
 
@@ -1002,61 +1002,61 @@ async def cb_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await loop.run_in_executor(None, _db_add_wallet, payment["chat_id"], amount)
         gens = amount // PRICE_PER_GEN
         await safe_send(context.bot, payment["chat_id"],
-            f"ðŸŽ‰ <b>Payment Approved!</b>\n\n"
-            f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-            f"âœ… <b>{amount} ETB</b> added to your wallet!\n"
-            f"ðŸªª You can now generate <b>{gens}</b> ID card(s)\n\n"
-            f"ðŸ‘‡ Tap <b>ðŸªª Generate ID Card</b> to start!\n"
-            f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+            f"🎉 <b>Payment Approved!</b>\n\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"✅ <b>{amount} ETB</b> added to your wallet!\n"
+            f"🪪 You can now generate <b>{gens}</b> ID card(s)\n\n"
+            f"👇 Tap <b>🪪 Generate ID Card</b> to start!\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━",
             parse_mode=ParseMode.HTML)
         await query.edit_message_caption(
-            f"âœ… <b>APPROVED â€” Payment #{pid}</b>\n\n"
-            f"ðŸ‘¤ {payment['full_name']} (@{payment['username']})\n"
-            f"ðŸ’µ {amount} ETB â†’ +{gens} generation(s)\n"
-            f"ðŸ‘‘ By: @{admin_name}")
+            f"✅ <b>APPROVED — Payment #{pid}</b>\n\n"
+            f"👤 {payment['full_name']} (@{payment['username']})\n"
+            f"💵 {amount} ETB → +{gens} generation(s)\n"
+            f"👑 By: @{admin_name}")
 
     elif action == "pay_no":
         await loop.run_in_executor(None, _db_update_payment, pid, "rejected", admin_name)
         await safe_send(context.bot, payment["chat_id"],
-            f"âŒ <b>Payment Rejected</b>\n\n"
-            f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-            f"ðŸ“‹ Reference #: {pid}\n\n"
+            f"❌ <b>Payment Rejected</b>\n\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"📋 Reference #: {pid}\n\n"
             f"If you think this is a mistake,\n"
             f"please contact @{ADMIN_USERNAME} directly.\n"
-            f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+            f"━━━━━━━━━━━━━━━━━━━━━━",
             parse_mode=ParseMode.HTML)
         await query.edit_message_caption(
-            f"âŒ <b>REJECTED â€” Payment #{pid}</b>\n\n"
-            f"ðŸ‘¤ {payment['full_name']} (@{payment['username']})\n"
-            f"ðŸ’µ {payment['amount']} ETB\n"
-            f"ðŸ‘‘ By: @{admin_name}")
+            f"❌ <b>REJECTED — Payment #{pid}</b>\n\n"
+            f"👤 {payment['full_name']} (@{payment['username']})\n"
+            f"💵 {payment['amount']} ETB\n"
+            f"👑 By: @{admin_name}")
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ‘‘  ADMIN HANDLERS
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  👑  ADMIN HANDLERS
+# ══════════════════════════════════════════════════════════════
 async def admin_pending(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update): return
     loop = asyncio.get_event_loop()
     payments = await loop.run_in_executor(None, _db_pending_payments)
     if not payments:
         await update.message.reply_text(
-            "âœ… <b>All Clear!</b>\n\nNo pending payments at this time. ðŸŽ‰",
+            "✅ <b>All Clear!</b>\n\nNo pending payments at this time. 🎉",
             parse_mode=ParseMode.HTML); return
     await update.message.reply_text(
-        f"ðŸ“‹ <b>{len(payments)} Pending Payment(s)</b>",
+        f"📋 <b>{len(payments)} Pending Payment(s)</b>",
         parse_mode=ParseMode.HTML)
     for p in payments:
         text = (
-            f"ðŸ”” <b>Payment #{p['id']}</b>\n"
-            f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-            f"ðŸ‘¤ {p['full_name']} (@{p['username'] or 'N/A'})\n"
-            f"ðŸ†” Chat: <code>{p['chat_id']}</code>\n"
-            f"ðŸ’µ Amount: <b>{p['amount']} ETB</b>\n"
-            f"ðŸ“… {p['created_at']}"
+            f"🔔 <b>Payment #{p['id']}</b>\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"👤 {p['full_name']} (@{p['username'] or 'N/A'})\n"
+            f"🆔 Chat: <code>{p['chat_id']}</code>\n"
+            f"💵 Amount: <b>{p['amount']} ETB</b>\n"
+            f"📅 {p['created_at']}"
         )
         kb = InlineKeyboardMarkup([[
-            InlineKeyboardButton("âœ… Approve", callback_data=f"pay_ok:{p['id']}"),
-            InlineKeyboardButton("âŒ Reject", callback_data=f"pay_no:{p['id']}"),
+            InlineKeyboardButton("✅ Approve", callback_data=f"pay_ok:{p['id']}"),
+            InlineKeyboardButton("❌ Reject", callback_data=f"pay_no:{p['id']}"),
         ]])
         if p["screenshot_id"]:
             try:
@@ -1072,14 +1072,14 @@ async def admin_stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     loop = asyncio.get_event_loop()
     tu, tg, pp, tr = await loop.run_in_executor(None, _db_stats)
     await update.message.reply_text(
-        "ðŸ“ˆ <b>Bot Statistics</b>\n\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        f"ðŸ‘¥ Total Users:       <b>{tu}</b>\n"
-        f"ðŸªª Total Generations: <b>{tg}</b>\n"
-        f"â³ Pending Payments:  <b>{pp}</b>\n"
-        f"ðŸ’° Total Revenue:     <b>{tr} ETB</b>\n"
-        f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        f"ðŸ’¡ Avg Revenue/User: <b>{round(tr/tu) if tu else 0} ETB</b>",
+        "📈 <b>Bot Statistics</b>\n\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"👥 Total Users:       <b>{tu}</b>\n"
+        f"🪪 Total Generations: <b>{tg}</b>\n"
+        f"⏳ Pending Payments:  <b>{pp}</b>\n"
+        f"💰 Total Revenue:     <b>{tr} ETB</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💡 Avg Revenue/User: <b>{round(tr/tu) if tu else 0} ETB</b>",
         parse_mode=ParseMode.HTML)
 
 async def admin_users(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1088,13 +1088,13 @@ async def admin_users(update: Update, context: ContextTypes.DEFAULT_TYPE):
     users = await loop.run_in_executor(None, _db_all_users, 25)
     if not users:
         await update.message.reply_text("No users yet."); return
-    lines = ["ðŸ‘¥ <b>Recent Users (Top 25)</b>\nâ”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"]
+    lines = ["👥 <b>Recent Users (Top 25)</b>\n━━━━━━━━━━━━━━━━━━━━━━\n"]
     for u in users:
         trials_left = max(0, FREE_TRIALS - u["trials_used"])
         gens = u["wallet"] // PRICE_PER_GEN
         lines.append(
-            f"â€¢ <b>{u['full_name']}</b> (@{u['username'] or 'N/A'})\n"
-            f"  ðŸ†” <code>{u['chat_id']}</code> | ðŸ’³ {u['wallet']} ETB ({gens}gen) | ðŸŽ {trials_left} trial")
+            f"• <b>{u['full_name']}</b> (@{u['username'] or 'N/A'})\n"
+            f"  🆔 <code>{u['chat_id']}</code> | 💳 {u['wallet']} ETB ({gens}gen) | 🎁 {trials_left} trial")
     msg = "\n".join(lines)
     if len(msg) > 4000:
         for i in range(0, len(lines), 10):
@@ -1105,21 +1105,21 @@ async def admin_users(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def start_edit_wallet(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update): return ConversationHandler.END
     await update.message.reply_text(
-        "âœï¸ <b>Edit User Wallet</b>\n\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
+        "✏️ <b>Edit User Wallet</b>\n\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
         "Format: <code>CHAT_ID AMOUNT</code>\n\n"
         "Examples:\n"
-        "â€¢ <code>123456789 200</code>  â†’ set to 200 ETB\n"
-        "â€¢ <code>123456789 +100</code> â†’ add 100 ETB\n"
-        "â€¢ <code>123456789 -50</code>  â†’ subtract 50 ETB\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+        "• <code>123456789 200</code>  → set to 200 ETB\n"
+        "• <code>123456789 +100</code> → add 100 ETB\n"
+        "• <code>123456789 -50</code>  → subtract 50 ETB\n"
+        "━━━━━━━━━━━━━━━━━━━━━━",
         parse_mode=ParseMode.HTML, reply_markup=cancel_kb())
     return WAIT_EDIT_CREDITS
 
 async def recv_edit_wallet(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update): return ConversationHandler.END
     text = update.message.text.strip()
-    if text == "âŒ Cancel":
+    if text == "❌ Cancel":
         await update.message.reply_text("Cancelled.", reply_markup=admin_menu())
         return ConversationHandler.END
     try:
@@ -1130,41 +1130,41 @@ async def recv_edit_wallet(update: Update, context: ContextTypes.DEFAULT_TYPE):
         loop = asyncio.get_event_loop()
         user = await loop.run_in_executor(None, _db_get_user, chat_id)
         if not user:
-            await update.message.reply_text("âŒ User not found. Check Chat ID.")
+            await update.message.reply_text("❌ User not found. Check Chat ID.")
             return WAIT_EDIT_CREDITS
         if amount_str.startswith("+"):
-            amt = int(amount_str[1:]); new_bal = user["wallet"] + amt; action = f"âž• Added {amt} ETB"
+            amt = int(amount_str[1:]); new_bal = user["wallet"] + amt; action = f"➕ Added {amt} ETB"
         elif amount_str.startswith("-"):
-            amt = int(amount_str[1:]); new_bal = max(0, user["wallet"] - amt); action = f"âž– Subtracted {amt} ETB"
+            amt = int(amount_str[1:]); new_bal = max(0, user["wallet"] - amt); action = f"➖ Subtracted {amt} ETB"
         else:
-            new_bal = int(amount_str); action = f"ðŸ“Œ Set to {new_bal} ETB"
+            new_bal = int(amount_str); action = f"📌 Set to {new_bal} ETB"
         await loop.run_in_executor(None, _db_set_wallet, chat_id, new_bal)
         gens = new_bal // PRICE_PER_GEN
         await update.message.reply_text(
-            f"âœ… <b>Wallet Updated!</b>\n\n"
-            f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-            f"ðŸ‘¤ {user['full_name']} (@{user['username'] or 'N/A'})\n"
-            f"ðŸ”§ {action}\n"
-            f"ðŸ’³ New Balance: <b>{new_bal} ETB</b> ({gens} gen)\n"
-            f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+            f"✅ <b>Wallet Updated!</b>\n\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"👤 {user['full_name']} (@{user['username'] or 'N/A'})\n"
+            f"🔧 {action}\n"
+            f"💳 New Balance: <b>{new_bal} ETB</b> ({gens} gen)\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━",
             parse_mode=ParseMode.HTML, reply_markup=admin_menu())
         await safe_send(context.bot, chat_id,
-            f"ðŸ’³ <b>Wallet Updated!</b>\n\n"
-            f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
+            f"💳 <b>Wallet Updated!</b>\n\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━\n"
             f"New balance: <b>{new_bal} ETB</b>\n"
-            f"ðŸªª Can generate: <b>{gens}</b> ID card(s)\n"
-            f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+            f"🪪 Can generate: <b>{gens}</b> ID card(s)\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━",
             parse_mode=ParseMode.HTML)
         return ConversationHandler.END
     except:
         await update.message.reply_text(
-            "âš ï¸ Invalid format. Use:\n<code>CHAT_ID AMOUNT</code>", parse_mode=ParseMode.HTML)
+            "⚠️ Invalid format. Use:\n<code>CHAT_ID AMOUNT</code>", parse_mode=ParseMode.HTML)
         return WAIT_EDIT_CREDITS
 
 async def start_broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update): return ConversationHandler.END
     await update.message.reply_text(
-        "ðŸ“£ <b>Broadcast Message</b>\n\n"
+        "📣 <b>Broadcast Message</b>\n\n"
         "Type your message to send to all users:",
         parse_mode=ParseMode.HTML, reply_markup=cancel_kb())
     return WAIT_BROADCAST
@@ -1172,36 +1172,36 @@ async def start_broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def recv_broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update): return ConversationHandler.END
     text = update.message.text.strip()
-    if text == "âŒ Cancel":
+    if text == "❌ Cancel":
         await update.message.reply_text("Cancelled.", reply_markup=admin_menu())
         return ConversationHandler.END
     loop = asyncio.get_event_loop()
     chat_ids = await loop.run_in_executor(None, _db_get_all_chat_ids)
     sent = failed = 0
     status_msg = await update.message.reply_text(
-        f"ðŸ“£ Broadcasting to <b>{len(chat_ids)}</b> users...",
+        f"📣 Broadcasting to <b>{len(chat_ids)}</b> users...",
         parse_mode=ParseMode.HTML)
     for cid in chat_ids:
         try:
             await context.bot.send_message(cid,
-                f"ðŸ“¢ <b>Message from Fayda ID Bot</b>\n\n"
-                f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
+                f"📢 <b>Message from Fayda ID Bot</b>\n\n"
+                f"━━━━━━━━━━━━━━━━━━━━━━\n"
                 f"{text}\n"
-                f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+                f"━━━━━━━━━━━━━━━━━━━━━━",
                 parse_mode=ParseMode.HTML)
             sent += 1
         except: failed += 1
         await asyncio.sleep(0.05)
     await status_msg.edit_text(
-        f"ðŸ“£ <b>Broadcast Complete!</b>\n\n"
-        f"âœ… Delivered: <b>{sent}</b>\n"
-        f"âŒ Failed: <b>{failed}</b>",
+        f"📣 <b>Broadcast Complete!</b>\n\n"
+        f"✅ Delivered: <b>{sent}</b>\n"
+        f"❌ Failed: <b>{failed}</b>",
         parse_mode=ParseMode.HTML, reply_markup=admin_menu())
     return ConversationHandler.END
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ’³  WALLET & SUPPORT
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  💳  WALLET & SUPPORT
+# ══════════════════════════════════════════════════════════════
 async def show_wallet(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     loop = asyncio.get_event_loop()
@@ -1210,48 +1210,48 @@ async def show_wallet(update: Update, context: ContextTypes.DEFAULT_TYPE):
     trials_left = max(0, FREE_TRIALS - user["trials_used"])
     gens = user["wallet"] // PRICE_PER_GEN
     total_gens = trials_left + gens
-    status = "ðŸŸ¢ Ready to generate!" if total_gens > 0 else "ðŸ”´ Add funds to generate"
+    status = "🟢 Ready to generate!" if total_gens > 0 else "🔴 Add funds to generate"
     await update.message.reply_text(
-        f"ðŸ’³ <b>Your Wallet</b>\n\n"
-        f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        f"ðŸ‘¤ {u.full_name}\n\n"
-        f"ðŸŽ Free Trials:   <b>{trials_left}</b> remaining\n"
-        f"ðŸ’° Balance:       <b>{user['wallet']} ETB</b>\n"
-        f"ðŸªª Can Generate:  <b>{total_gens}</b> ID card(s)\n\n"
+        f"💳 <b>Your Wallet</b>\n\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"👤 {u.full_name}\n\n"
+        f"🎁 Free Trials:   <b>{trials_left}</b> remaining\n"
+        f"💰 Balance:       <b>{user['wallet']} ETB</b>\n"
+        f"🪪 Can Generate:  <b>{total_gens}</b> ID card(s)\n\n"
         f"{status}\n"
-        f"â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        f"ðŸ’µ Rate: {PRICE_PER_GEN} ETB per generation",
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💵 Rate: {PRICE_PER_GEN} ETB per generation",
         parse_mode=ParseMode.HTML)
 
 async def show_support(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "ðŸ“ž <b>Support Center</b>\n\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        f"ðŸ’¬ Admin: @{ADMIN_USERNAME}\n\n"
+        "📞 <b>Support Center</b>\n\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"💬 Admin: @{ADMIN_USERNAME}\n\n"
         "Common issues:\n"
-        f"â€¢ ðŸ’³ Payment not approved â†’ Send screenshot to admin\n"
-        f"â€¢ ðŸªª ID generation failed â†’ Try /start again\n"
-        f"â€¢ ðŸ’° Wallet issue â†’ Contact @{ADMIN_USERNAME}\n"
-        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n"
-        "â±ï¸ Response time: Usually within minutes",
+        f"• 💳 Payment not approved → Send screenshot to admin\n"
+        f"• 🪪 ID generation failed → Try /start again\n"
+        f"• 💰 Wallet issue → Contact @{ADMIN_USERNAME}\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+        "⏱️ Response time: Usually within minutes",
         parse_mode=ParseMode.HTML)
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ”§  ADMIN COMMANDS
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  🔧  ADMIN COMMANDS
+# ══════════════════════════════════════════════════════════════
 async def cmd_set_ddtoken(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update):
-        await update.message.reply_text("â›” Admin only."); return
+        await update.message.reply_text("⛔ Admin only."); return
     if not context.args:
         await update.message.reply_text("Usage: /set_ddtoken YOUR_TOKEN"); return
     _db_set_setting("dd_token", " ".join(context.args).strip())
-    await update.message.reply_text("âœ… DD Token updated successfully!")
+    await update.message.reply_text("✅ DD Token updated successfully!")
 
 async def cmd_get_ddtoken(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update): return
     t = _db_get_setting("dd_token")
     await update.message.reply_text(
-        f"ðŸ”‘ Current DD Token:\n<code>{t or 'Not set'}</code>",
+        f"🔑 Current DD Token:\n<code>{t or 'Not set'}</code>",
         parse_mode=ParseMode.HTML)
 
 async def cmd_addwallet(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1261,66 +1261,66 @@ async def cmd_addwallet(update: Update, context: ContextTypes.DEFAULT_TYPE):
         loop = asyncio.get_event_loop()
         user = await loop.run_in_executor(None, _db_get_user, chat_id)
         if not user:
-            await update.message.reply_text("âŒ User not found."); return
+            await update.message.reply_text("❌ User not found."); return
         await loop.run_in_executor(None, _db_add_wallet, chat_id, amount)
         new_bal = user["wallet"] + amount
         await update.message.reply_text(
-            f"âœ… Added {amount} ETB to {user['full_name']}.\nNew balance: {new_bal} ETB")
+            f"✅ Added {amount} ETB to {user['full_name']}.\nNew balance: {new_bal} ETB")
         await safe_send(context.bot, chat_id,
-            f"ðŸ’³ Admin added <b>{amount} ETB</b> to your wallet!\n"
+            f"💳 Admin added <b>{amount} ETB</b> to your wallet!\n"
             f"New balance: <b>{new_bal} ETB</b>",
             parse_mode=ParseMode.HTML)
     except:
         await update.message.reply_text("Usage: /addwallet CHAT_ID AMOUNT")
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  âŒ  CANCEL
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  ❌  CANCEL
+# ══════════════════════════════════════════════════════════════
 async def _cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.clear()
     kb = admin_menu() if is_admin(update) else user_menu()
-    await update.message.reply_text("âŒ Operation cancelled.", reply_markup=kb)
+    await update.message.reply_text("❌ Operation cancelled.", reply_markup=kb)
     return ConversationHandler.END
 
 async def cmd_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return await _cancel(update, context)
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ”€  MESSAGE ROUTER
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  🔀  MESSAGE ROUTER
+# ══════════════════════════════════════════════════════════════
 async def route_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text: return
     u = update.effective_user
     loop = asyncio.get_event_loop()
     await loop.run_in_executor(None, _db_upsert_user, u.id, u.username, u.full_name)
     text = update.message.text.strip()
-    if   text == "ðŸ’³ My Wallet":                              await show_wallet(update, context)
-    elif text == "ðŸ“ž Support":                                await show_support(update, context)
-    elif text == "ðŸ“‹ Pending Payments" and is_admin(update):  await admin_pending(update, context)
-    elif text == "ðŸ‘¥ Users"           and is_admin(update):   await admin_users(update, context)
-    elif text == "ðŸ“ˆ Stats"           and is_admin(update):   await admin_stats(update, context)
+    if   text == "💳 My Wallet":                              await show_wallet(update, context)
+    elif text == "📞 Support":                                await show_support(update, context)
+    elif text == "📋 Pending Payments" and is_admin(update):  await admin_pending(update, context)
+    elif text == "👥 Users"           and is_admin(update):   await admin_users(update, context)
+    elif text == "📈 Stats"           and is_admin(update):   await admin_stats(update, context)
     else:
         kb = admin_menu() if is_admin(update) else user_menu()
         await update.message.reply_text(
-            "ðŸ‘‡ Please use the menu buttons below.",
+            "👇 Please use the menu buttons below.",
             reply_markup=kb)
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸ›¡ï¸  ERROR HANDLER
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  🛡️  ERROR HANDLER
+# ══════════════════════════════════════════════════════════════
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
     log.error("Unhandled exception:", exc_info=context.error)
     if isinstance(update, Update) and update.effective_message:
         try:
             await update.effective_message.reply_text(
-                "âš ï¸ <b>Something went wrong.</b>\n\n"
+                "⚠️ <b>Something went wrong.</b>\n\n"
                 "Please try again or use /start.",
                 parse_mode=ParseMode.HTML)
         except: pass
 
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-#  ðŸš€  BUILD & RUN
-# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+# ══════════════════════════════════════════════════════════════
+#  🚀  BUILD & RUN
+# ══════════════════════════════════════════════════════════════
 def build_app():
     init_db()
     app = (
@@ -1335,44 +1335,44 @@ def build_app():
     )
 
     gen_conv = ConversationHandler(
-        entry_points=[MessageHandler(filters.Regex(r"^ðŸªª Generate ID Card$"), start_generate)],
+        entry_points=[MessageHandler(filters.Regex(r"^🪪 Generate ID Card$"), start_generate)],
         states={
             WAIT_ID:      [MessageHandler(filters.TEXT & ~filters.COMMAND, recv_id_number)],
             WAIT_CAPTCHA: [MessageHandler(filters.TEXT & ~filters.COMMAND, recv_captcha)],
             WAIT_OTP:     [MessageHandler(filters.TEXT & ~filters.COMMAND, recv_otp)],
         },
-        fallbacks=[CommandHandler("cancel", cmd_cancel), MessageHandler(filters.Regex(r"^âŒ Cancel$"), cmd_cancel)],
+        fallbacks=[CommandHandler("cancel", cmd_cancel), MessageHandler(filters.Regex(r"^❌ Cancel$"), cmd_cancel)],
         allow_reentry=True, conversation_timeout=300,
     )
 
     topup_conv = ConversationHandler(
-        entry_points=[MessageHandler(filters.Regex(r"^ðŸ’° Top Up$"), start_topup)],
+        entry_points=[MessageHandler(filters.Regex(r"^💰 Top Up$"), start_topup)],
         states={
             WAIT_SCREENSHOT: [
                 MessageHandler(filters.PHOTO, recv_screenshot),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, recv_screenshot),
             ],
         },
-        fallbacks=[CommandHandler("cancel", cmd_cancel), MessageHandler(filters.Regex(r"^âŒ Cancel$"), cmd_cancel)],
+        fallbacks=[CommandHandler("cancel", cmd_cancel), MessageHandler(filters.Regex(r"^❌ Cancel$"), cmd_cancel)],
         allow_reentry=True, conversation_timeout=180,
     )
 
     edit_conv = ConversationHandler(
-        entry_points=[MessageHandler(filters.Regex(r"^âœï¸ Edit Wallet$"), start_edit_wallet)],
+        entry_points=[MessageHandler(filters.Regex(r"^✏️ Edit Wallet$"), start_edit_wallet)],
         states={WAIT_EDIT_CREDITS: [MessageHandler(filters.TEXT & ~filters.COMMAND, recv_edit_wallet)]},
-        fallbacks=[CommandHandler("cancel", cmd_cancel), MessageHandler(filters.Regex(r"^âŒ Cancel$"), cmd_cancel)],
+        fallbacks=[CommandHandler("cancel", cmd_cancel), MessageHandler(filters.Regex(r"^❌ Cancel$"), cmd_cancel)],
         allow_reentry=True,
     )
 
     broadcast_conv = ConversationHandler(
-        entry_points=[MessageHandler(filters.Regex(r"^ðŸ“£ Broadcast$"), start_broadcast)],
+        entry_points=[MessageHandler(filters.Regex(r"^📣 Broadcast$"), start_broadcast)],
         states={WAIT_BROADCAST: [MessageHandler(filters.TEXT & ~filters.COMMAND, recv_broadcast)]},
-        fallbacks=[CommandHandler("cancel", cmd_cancel), MessageHandler(filters.Regex(r"^âŒ Cancel$"), cmd_cancel)],
+        fallbacks=[CommandHandler("cancel", cmd_cancel), MessageHandler(filters.Regex(r"^❌ Cancel$"), cmd_cancel)],
         allow_reentry=True,
     )
 
     a4_conv = ConversationHandler(
-        entry_points=[MessageHandler(filters.Regex(r"^ðŸ–¨ï¸ A4 Converter$"), start_a4_convert)],
+        entry_points=[MessageHandler(filters.Regex(r"^🖨️ A4 Converter$"), start_a4_convert)],
         states={
             WAIT_A4_IMAGES: [
                 MessageHandler(filters.PHOTO | filters.Document.ALL, recv_a4_image),
@@ -1380,7 +1380,7 @@ def build_app():
             ],
             WAIT_A4_FLIP: [],  # handled via callback
         },
-        fallbacks=[CommandHandler("cancel", cmd_cancel), MessageHandler(filters.Regex(r"^âŒ Cancel$"), cmd_cancel)],
+        fallbacks=[CommandHandler("cancel", cmd_cancel), MessageHandler(filters.Regex(r"^❌ Cancel$"), cmd_cancel)],
         allow_reentry=True, conversation_timeout=600,
     )
 
@@ -1402,12 +1402,12 @@ def build_app():
     return app
 
 def main():
-    log.info("â•”â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•—")
-    log.info("â•‘  ðŸ‡ªðŸ‡¹ Fayda ID Bot â€” Starting...  â•‘")
-    log.info("â•šâ•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•")
-    log.info(f"  ðŸ‘‘ Admin: @{ADMIN_USERNAME}")
-    log.info(f"  ðŸ“± Payment: {PAYMENT_PHONE}")
-    log.info(f"  ðŸ’µ Price: {PRICE_PER_GEN} ETB/gen | ðŸŽ Trials: {FREE_TRIALS}")
+    log.info("╔══════════════════════════════════╗")
+    log.info("║  🇪🇹 Fayda ID Bot — Starting...  ║")
+    log.info("╚══════════════════════════════════╝")
+    log.info(f"  👑 Admin: @{ADMIN_USERNAME}")
+    log.info(f"  📱 Payment: {PAYMENT_PHONE}")
+    log.info(f"  💵 Price: {PRICE_PER_GEN} ETB/gen | 🎁 Trials: {FREE_TRIALS}")
     build_app().run_polling(allowed_updates=Update.ALL_TYPES, drop_pending_updates=True)
 
 if __name__ == "__main__":
